@@ -1,15 +1,9 @@
 # Citation metadata for CoMeta (Citation File Format 1.2.0).
-# GitHub shows a "Cite this repository" button from this file, and Zenodo uses
-# it when the release is archived.
-# The authors are also in COMETA_AUTHORS (Cell 1 of the notebook). Before the
-# release: set date-released, and add affiliations and ORCIDs (uncomment those
-# lines). The DOI was reserved on Zenodo before the upload; it is also set as
-# COMETA_DOI in Cell 1.
 cff-version: 1.2.0
 message: "If you use CoMeta, please cite it as below."
 title: "CoMeta: A no-code, glass-box platform for multilevel meta-analysis"
 version: 1.0.0
-date-released: "2026-10-24"   # set to the date of the GitHub release
+date-released: 2026-12-02
 doi: 10.5281/zenodo.24766307
 license: GPL-3.0-or-later
 repository-code: "https://github.com/ErickJLA/CoMeta"
@@ -17,16 +11,13 @@ type: software
 authors:
   - given-names: "Erick J."
     family-names: "Lopez-Arredondo"
-    # affiliation: ""
-    # orcid: "https://orcid.org/0000-0002-8752-0986"
+    orcid: "https://orcid.org/0000-0002-8752-0986"
   - given-names: "Karla Y."
     family-names: "Ledesma Medina"
-    # affiliation: ""
-    # orcid: "https://orcid.org/0009-0001-1086-0034"
+    orcid: "https://orcid.org/0009-0001-1086-0034"
   - given-names: "Hugo V."
     family-names: "Perales-Vela"
-    # affiliation: ""
-    # orcid: "https://orcid.org/0000-0003-2271-7427"
+    orcid: "https://orcid.org/0000-0003-2271-7427"
 abstract: >-
   CoMeta is a point-and-click Google Colab notebook for three-level
   meta-analysis in ecology: effect-size calculation with shared-control
