@@ -18,15 +18,15 @@ authors:
   - given-names: "Erick J."
     family-names: "Lopez-Arredondo"
     # affiliation: ""
-    # orcid: "https://orcid.org/0000-0000-0000-0000"
+    # orcid: "https://orcid.org/0000-0002-8752-0986"
   - given-names: "Karla Y."
     family-names: "Ledesma Medina"
     # affiliation: ""
-    # orcid: "https://orcid.org/0000-0000-0000-0000"
+    # orcid: "https://orcid.org/0009-0001-1086-0034"
   - given-names: "Hugo V."
     family-names: "Perales-Vela"
     # affiliation: ""
-    # orcid: "https://orcid.org/0000-0000-0000-0000"
+    # orcid: "https://orcid.org/0000-0003-2271-7427"
 abstract: >-
   CoMeta is a point-and-click Google Colab notebook for three-level
   meta-analysis in ecology: effect-size calculation with shared-control
