@@ -601,8 +601,13 @@ permutation importance on held-out studies. Each moderator is marked
 *consistent*, *unstable* or *none* by how it varies across folds. The dashboard
 also gives the out-of-bag R² with a reading guide and the step where each
 promising moderator should be tested. **🔢 Detailed Statistics** lists the data,
-the forest settings, the weights (τ² and its source), the out-of-bag R², and
-each importance score with its SD across folds. Columns derived from the effect
+the forest settings, the weights (τ² and its source), the out-of-bag R², the
+cross-validated R², RMSE and MAE (each effect size predicted by a forest
+fitted without its study), and each importance score with its SD across
+folds. It also names the moderators that never vary within a study (their
+sample size is the number of studies) and warns below 30 studies; below 10
+studies the forest is not fitted. The same data give the same numbers in
+every session, also after restoring a project file. Columns derived from the effect
 size, such as `fold_change`, `Response_Ratio`, `Odds_Ratio` and CI bounds, are
 never offered as moderators here or in Steps 8, 12 and 14. Neither is any
 numeric column whose ranks match the effect size exactly.

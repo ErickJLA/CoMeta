@@ -217,6 +217,24 @@ consistent with the rest of the notebook. To use the user's inference
 choices, read `gs['use_kh']` (CR2 on/off), `gs['alpha']` and
 `gs['dist_type']`, as the time-lag cell (`fit_timelag_model`) does.
 
+**Predictive models (Steps 16 and 16b).** Cell 1b also holds the helpers
+that every predictive model uses, so that all of them are judged on the same
+held-out studies:
+
+| Function | What it does |
+|---|---|
+| `ml_prepare(df, eff_col, var_col, features, group_col)` | Rows with an effect size and a positive variance, in a canonical form: moderators in alphabetical order, numbers rounded to 8 significant digits, rows sorted by study. The result does not depend on row or column order. |
+| `ml_weights(v, tau2_total)` | Random-effects weights 1/(v + τ²), with τ² rounded to 4 significant digits. |
+| `ml_study_folds(groups, n_splits, n_repeats, seed)` | Repeated K-fold folds that hold out whole studies (`by_study=False`: row folds, only to show leakage). |
+| `ml_cross_validate(fit_predict, n, folds)`, `ml_mean_predictions` | Out-of-fold predictions, shape (repeats, n), of a model and of the training-fold weighted mean (the R² = 0 reference). |
+| `ml_oof_metrics(y, w, pred, base)` | Weighted out-of-fold R², RMSE and MAE per repeat, with mean, SD, min and max. |
+| `ml_study_check(n_studies)`, `ml_study_level_moderators(X, groups)` | The study-count guardrail (block < 10, no tuning < 20, warning < 30) and the moderators that never vary within a study. |
+
+Tree models react to differences in the 15th digit (exact ties between
+candidate splits), and a refitted τ² differs in about the 7th: always go
+through `ml_prepare` and `ml_weights`, or the same data will not give the
+same trees after a project file is restored.
+
 ### 2.5 Anatomy of an analysis cell
 
 The larger steps share one structure (see Step 7: `OverallDataManager`,
