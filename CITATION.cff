@@ -2,7 +2,7 @@
 cff-version: 1.2.0
 message: "If you use CoMeta, please cite it as below."
 title: "CoMeta: A no-code, glass-box platform for multilevel meta-analysis"
-version: 1.0.0
+version: 1.0.1
 date-released: 2026-12-02
 doi: 10.5281/zenodo.24766307
 license: GPL-3.0-or-later

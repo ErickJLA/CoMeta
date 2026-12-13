@@ -406,6 +406,15 @@ groups differ (cluster-robust omnibus test, approximate Hotelling's T², AHZ).
   and runs cluster wild bootstrap tests (Joshi et al. 2022) for them or for
   all tests (shared and separate-variance models); the results join the Detailed Statistics, the publication text
   and the Excel report (see *Statistical methods*).
+  Below it, an optional panel gives **confidence intervals for functions of
+  the subgroup means**, such as a ratio of two means (`ratio = g2 / g1`), a
+  share or a back-transformed difference. The subgroups are numbered g1, g2, …
+  (a legend shows which is which); type one formula per line with numbers,
+  `+ - * / ^` and `exp`, `log`, `sqrt`, `abs`. Each function gets a
+  delta-method CI and a Monte Carlo CI (see *Statistical methods*), for the
+  shared model and, when it was fitted, the model with each subgroup's own τ²
+  and σ². The results join the Detailed Statistics, the publication text and
+  the Excel report.
 - *Variance Check*: the common τ² and σ² can distort the subgroup estimates
   and the test of subgroup differences when the subgroups differ in
   heterogeneity, above all when they are unbalanced (Rubio-Aparicio et al.
@@ -413,7 +422,9 @@ groups differ (cluster-robust omnibus test, approximate Hotelling's T², AHZ).
   a σ² for each subgroup (same estimation and CR2 inference) and shown next to
   the shared model: the subgroup means, the test of subgroup differences, every
   pairwise difference (Holm) and, for two moderators, the main effects and the
-  interaction. Flags mark a conclusion that changes, a subgroup mean outside
+  interaction. Each subgroup also gets a prediction interval from its own τ²
+  and σ² (same formula as the shared model), shown here, in the Detailed
+  Statistics, the publication text and the Excel report. Flags mark a conclusion that changes, a subgroup mean outside
   the shared CI, and a τ² + σ² that differs from the shared value by more than
   a factor of 4 (subgroups with at least 5 studies). For a moderator that does
   not vary within studies, a likelihood-ratio test checks whether the variance
@@ -520,6 +531,10 @@ reference level. Click **Run Meta-Regression**.
   and runs cluster wild bootstrap tests (Joshi et al. 2022) for them or for
   all tests; the results join the Detailed Statistics, the publication text
   and the Excel report (see *Statistical methods*).
+  Below it, an optional panel gives **confidence intervals for functions of
+  the coefficients** b0 (intercept), b1, … (a legend shows the terms), for
+  example the percent change of a lnRR slope (`100 * (exp(b1) - 1)`) or a
+  ratio of two coefficients; it works as in Step 9.
 - *Publication Text* and *Export & Save* (**💾 Save analysis**, Excel report).
 
 **Step 13 – Meta-Regression: Visualization.** Bubble plot of the effect against
@@ -812,7 +827,10 @@ pre-release versions of CoMeta open as a project with one analysis.
 **Not saved.** Bootstrap runs are not repeated by a restore: the wild cluster
 bootstrap p-values of Step 12 are stored with the analysis (with their seed and
 number of replications), so run the bootstrap panel again with the same seed to
-check them. Plots are saved with plot recipes (below), and the summaries of
+check them. The same holds for the functions of estimates of Steps 9 and 12:
+their intervals are stored with the analysis (with the formula, the number of
+Monte Carlo draws and the seed); type the formulas again to recompute them.
+Plots are saved with plot recipes (below), and the summaries of
 Steps 19c, 23, 25 and 26 are redrawn from the analyses they show.
 
 ### Plot recipes (one file per figure)
@@ -864,6 +882,18 @@ sampling covariance matrix).
   omnibus) use the approximate Hotelling's T² F test of Tipton & Pustejovsky
   (2015), AHZ (called HTZ in the R package clubSandwich).
 - Turning CR2 off gives model-based standard errors with t or z inference.
+- **Functions of estimates** (optional, Steps 9 and 12): for a function f of
+  the subgroup means or coefficients (a ratio, a share, a percent change), the
+  delta method (Oehlert, 1992) gives SE = √(∇f′ V ∇f), with V the CR2
+  covariance and ∇f a numerical gradient, and a t interval with the
+  Satterthwaite df of the linearised contrast ∇f (AHZ, q = 1; z with the
+  normal setting). The Monte Carlo method (Krinsky & Robb, 1986) draws the
+  estimates from a multivariate t (that df) or normal distribution with mean
+  the estimates and covariance V, and takes the percentiles of f (default
+  10,000 draws, seed 2024). For a linear function both match the usual
+  contrast CI; for a ratio or another skewed function the Monte Carlo interval
+  is preferable, and CoMeta notes when the two differ by more than 10% in
+  width.
 - **Cluster wild bootstrap** (optional, Steps 9 and 12; Joshi, Pustejovsky &
   Beretvas, 2022): the null model is the full design
   projected onto the hypothesis; its residuals (optionally multiplied by its
@@ -970,6 +1000,7 @@ Methods (the generated Methods text of each step cites the full set):
 - Higgins, J. P. T., & Thompson, S. G. (2002). Quantifying heterogeneity in a meta-analysis. *Statistics in Medicine*, 21(11), 1539–1558. https://doi.org/10.1002/sim.1186
 - Higgins, J. P. T., Thompson, S. G., & Spiegelhalter, D. J. (2009). A re-evaluation of random-effects meta-analysis. *Journal of the Royal Statistical Society: Series A*, 172(1), 137–159. https://doi.org/10.1111/j.1467-985X.2008.00552.x
 - Joshi, M., Pustejovsky, J. E., & Beretvas, S. N. (2022). Cluster wild bootstrapping to handle dependent effect sizes in meta-analysis with a small number of studies. *Research Synthesis Methods*, 13(4), 457–477. https://doi.org/10.1002/jrsm.1554
+- Krinsky, I., & Robb, A. L. (1986). On approximating the statistical properties of elasticities. *The Review of Economics and Statistics*, 68(4), 715–719. https://doi.org/10.2307/1924536
 - Lajeunesse, M. J. (2011). On the meta-analysis of response ratios for studies with correlated and multi-group designs. *Ecology*, 92(11), 2049–2055. https://doi.org/10.1890/11-0423.1
 - Lajeunesse, M. J. (2015). Bias and correction for the log response ratio in ecological meta-analysis. *Ecology*, 96(8), 2056–2063. https://doi.org/10.1890/14-2402.1
 - Mathur, M. B., & VanderWeele, T. J. (2019). New metrics for meta-analyses of heterogeneous effects. *Statistics in Medicine*, 38(8), 1336–1342. https://doi.org/10.1002/sim.8057
@@ -978,6 +1009,7 @@ Methods (the generated Methods text of each step cites the full set):
 - Nakagawa, S., Noble, D. W. A., Lagisz, M., et al. (2023). A robust and readily implementable method for the meta-analysis of response ratios with and without missing standard deviations. *Ecology Letters*, 26(2), 232–244. https://doi.org/10.1111/ele.14144
 - Nakagawa, S., Poulin, R., Mengersen, K., Reinhold, K., Engqvist, L., Lagisz, M., & Senior, A. M. (2015). Meta-analysis of variation: ecological and evolutionary applications and beyond. *Methods in Ecology and Evolution*, 6(2), 143–152. https://doi.org/10.1111/2041-210X.12309
 - Nakagawa, S., & Santos, E. S. A. (2012). Methodological issues and advances in biological meta-analysis. *Evolutionary Ecology*, 26(5), 1253–1274. https://doi.org/10.1007/s10682-012-9555-5
+- Oehlert, G. W. (1992). A note on the delta method. *The American Statistician*, 46(1), 27–29. https://doi.org/10.1080/00031305.1992.10475842
 - Pustejovsky, J. E., & Tipton, E. (2018). Small-sample methods for cluster-robust variance estimation and hypothesis testing in fixed effects models. *Journal of Business & Economic Statistics*, 36(4), 672–683. https://doi.org/10.1080/07350015.2016.1247004
 - Pustejovsky, J. E., & Tipton, E. (2022). Meta-analysis with robust variance estimation: Expanding the range of working models. *Prevention Science*, 23(3), 425–438. https://doi.org/10.1007/s11121-021-01246-3
 - Rodriguez, J. E., Williams, D. R., & Bürkner, P.-C. (2023). Heterogeneous heterogeneity by default: Testing categorical moderators in mixed-effects meta-analysis. *British Journal of Mathematical and Statistical Psychology*, 76(2), 402–433. https://doi.org/10.1111/bmsp.12299
@@ -1009,7 +1041,9 @@ Built-in example datasets:
   report, *Detailed Statistics*, is the table of the step's 🔢 Detailed
   Statistics tab as shown on screen (values as text, with the method beside
   each one); the other sheets hold the data used, the sampling covariances,
-  the exclusions, the publication text and the settings. Download the report
+  the exclusions, the publication text and the settings; the subgroup and
+  meta-regression reports add *Wild Cluster Bootstrap* and *Functions of
+  Estimates* sheets when those panels were run. Download the report
   after running the step: if an earlier step was run again since, the sheet
   says that the step must be run again.
 - **Figures**: forest, orchard, meaningful-effects, bubble, spline,
@@ -1150,7 +1184,7 @@ The summary cell exports the results, with package versions, to
 
 ## 9. Citation, license and contact
 
-**Version.** This is CoMeta **1.0.0**. The version appears in the notebook
+**Version.** This is CoMeta **1.0.1**. The version appears in the notebook
 header and is recorded in every project file, Excel report and validation
 export. [CHANGELOG.md](CHANGELOG.md) lists the changes between versions.
 
@@ -1163,7 +1197,7 @@ them):
 
 > Lopez-Arredondo, E. J., Ledesma Medina, K. Y., & Perales-Vela, H. V. (2026).
 > *CoMeta: A no-code, glass-box platform for multilevel meta-analysis*
-> (Version 1.0.0) [Software]. Zenodo. https://doi.org/10.5281/zenodo.24766307
+> (Version 1.0.1) [Software]. Zenodo. https://doi.org/10.5281/zenodo.24766307
 
 The release is archived on Zenodo; the source code is at
 https://github.com/ErickJLA/CoMeta. The same citation is in
