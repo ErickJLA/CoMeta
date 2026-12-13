@@ -13,6 +13,29 @@ All notable changes to CoMeta will be documented in this file.
 - Step 16: cross-validated R², RMSE and MAE (studies held out) in the
   Detailed Statistics; the moderators that never vary within a study; a
   warning below 30 studies, and no forest below 10 studies.
+- Step 16, explanations of the fitted forest (new **📈 Explain** tab and a
+  dashboard card "How do the moderators act?"): SHAP values computed on the
+  meta-forest itself (exact for trees; Lundberg & Lee 2017; Lundberg et al.
+  2020), the direction and shape of each moderator, accumulated local effects
+  (Apley & Zhu 2020), partial dependence (Friedman 2001) and ICE curves
+  (Goldstein et al. 2015). Figures: SHAP summary (beeswarm), SHAP dependence,
+  ALE, partial dependence + ICE, with size presets, shared figure options,
+  captions and plot recipes. Missing moderator values are shown apart.
+- Step 16, interaction screen: each moderator's strongest partner in the full
+  forest and in 5 lighter forests refitted without one fifth of the studies;
+  a pair is reported only when it is mutual, first in at least 4 of 5
+  subsamples from both sides, and moves the predictions by at least 5% of
+  their spread (in simulations, this rejected the spurious pairs a forest
+  fits to an additive truth and kept a real interaction).
+- Step 16: Results text (cross-validated R², leads, directions,
+  interactions), with a caution when the forest predicts no better than the
+  mean; an Excel report (Detailed Statistics, *Permutation Importance*,
+  *Moderator Effects*, *SHAP Values*); the project file's key results add the
+  cross-validated R², the mean |SHAP| values and the highlighted interactions.
+- Steps 9, 12 and 14: a "post hoc test" note when a moderator tested there
+  was flagged by the meta-forest in the same session.
+- `shap` (optional) and `xgboost` (optional, for Step 16b) in
+  `REQUIRED_PACKAGES`.
 - Unit tests for the predictive-model helpers.
 
 ### Changed

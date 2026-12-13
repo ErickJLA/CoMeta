@@ -607,7 +607,45 @@ fitted without its study), and each importance score with its SD across
 folds. It also names the moderators that never vary within a study (their
 sample size is the number of studies) and warns below 30 studies; below 10
 studies the forest is not fitted. The same data give the same numbers in
-every session, also after restoring a project file. Columns derived from the effect
+every session, also after restoring a project file.
+
+The **📈 Explain** tab shows *how* the moderators act in the fitted forest
+(direction, shape, interactions); the **Results** dashboard summarises it in
+card 2. Figures, each with size presets, the shared figure options, a caption
+and a plot recipe:
+- **SHAP summary (beeswarm)**: one row per moderator, one point per effect
+  size; the position is the moderator's SHAP value, i.e. how far it moves that
+  prediction from the average (SHAP values of a row add up to its
+  prediction); colour is the moderator's value (numeric: low to high;
+  categorical: its level). Moderators are sorted by their mean absolute SHAP
+  value, so the order can differ from the permutation-importance ranking (one
+  says how much a moderator moves the predictions, the other how much it
+  helps predict new studies).
+- **SHAP dependence**: one moderator's SHAP values against its values,
+  coloured by its interaction partner when the interaction holds up.
+- **ALE** (accumulated local effects): the shape of one moderator's effect;
+  prefer it when moderators are correlated.
+- **Partial dependence + ICE**: the average prediction when the moderator is
+  set to each value, and one thin line per effect size (50 shown).
+
+Missing moderator values are shown apart (hollow grey markers, or a
+"missing" slot): the forest used a filled-in value for them. **Interactions**
+are screened, not tested: for each moderator, the other moderator that most
+changes its SHAP values is found in the full forest and in 5 lighter forests,
+each refitted without one fifth of the studies. A pair is reported only when
+each is the other's strongest partner, in at least 4 of the 5 subsamples
+from both sides, and the interaction moves predictions by at least 5% of
+their spread. When the forest predicts held-out studies no better than their
+mean (R² ≤ 0), the card and the text say that these patterns may be noise.
+The SHAP figures need the `shap` package; without it, ALE and partial
+dependence are still shown. The **Detailed Statistics** list every SHAP
+summary and the interaction screen, and an Excel report (*Permutation
+Importance*, *Moderator Effects*, *SHAP Values* with one row per effect size)
+can be downloaded there.
+
+When you then test a moderator flagged here in Step 9, 12 or 14, that step
+shows a **post hoc** note: the test uses the same data that suggested it, so
+its p-values are optimistic. Columns derived from the effect
 size, such as `fold_change`, `Response_Ratio`, `Odds_Ratio` and CI bounds, are
 never offered as moderators here or in Steps 8, 12 and 14. Neither is any
 numeric column whose ranks match the effect size exactly.

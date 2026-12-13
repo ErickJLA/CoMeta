@@ -229,6 +229,9 @@ held-out studies:
 | `ml_cross_validate(fit_predict, n, folds)`, `ml_mean_predictions` | Out-of-fold predictions, shape (repeats, n), of a model and of the training-fold weighted mean (the R² = 0 reference). |
 | `ml_oof_metrics(y, w, pred, base)` | Weighted out-of-fold R², RMSE and MAE per repeat, with mean, SD, min and max. |
 | `ml_study_check(n_studies)`, `ml_study_level_moderators(X, groups)` | The study-count guardrail (block < 10, no tuning < 20, warning < 30) and the moderators that never vary within a study. |
+| `ml_forest_shap(trees, Xt)` | Exact SHAP values of an average of scikit-learn trees (one `shap.TreeExplainer` call, in C++), the base value and an additivity check. |
+| `ml_top_partner(j, shap_values, Xt)`, `ml_interaction_strength(...)` | A moderator's strongest interaction partner (approximate ranking) and the size of that interaction in effect-size units. The Step 16 rule uses `ML_INTERACTION_MIN_REPEATS` and `ML_INTERACTION_MIN_SIZE`. |
+| `ml_ale`, `ml_pdp_ice`, `ml_direction` | Accumulated local effects, partial dependence with ICE curves, and the direction of a moderator's SHAP values (Spearman ρ, or mean per level). |
 
 Tree models react to differences in the 15th digit (exact ties between
 candidate splits), and a refitted τ² differs in about the 7th: always go
