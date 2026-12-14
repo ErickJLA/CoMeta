@@ -637,6 +637,10 @@ each is the other's strongest partner, in at least 4 of the 5 subsamples
 from both sides, and the interaction moves predictions by at least 5% of
 their spread. When the forest predicts held-out studies no better than their
 mean (R² ≤ 0), the card and the text say that these patterns may be noise.
+In simulations (Validation 29) the screen found a true two-way interaction
+in every dataset and a weaker one in 9 of 10. With additive effects it
+highlighted about 3% of all possible pairs, so 1 to 2 datasets in 10 showed
+one false lead: test a highlighted pair before reporting it.
 The SHAP figures need the `shap` package; without it, ALE and partial
 dependence are still shown. The **Detailed Statistics** list every SHAP
 summary and the interaction screen, and an Excel report (*Permutation
@@ -650,10 +654,27 @@ size, such as `fold_change`, `Response_Ratio`, `Odds_Ratio` and CI bounds, are
 never offered as moderators here or in Steps 8, 12 and 14. Neither is any
 numeric column whose ranks match the effect size exactly.
 
+**Machine learning workflow (Steps 16 and 16b).** Three questions, in
+order:
+1. *Which moderators might matter, and how?* Step 16 ranks them, and its
+   Explain tab shows the direction and shape of each (straight, curved, a
+   threshold) and possible interactions. These are leads to test in Steps 9,
+   12 or 14, not findings.
+2. *Do the moderators predict new studies?* Step 16b scores the
+   meta-regression, the meta-forest and boosted trees (optionally tuned) on
+   studies they did not see. If no model beats the mean, the patterns of
+   Step 16 may be noise.
+3. *What would a study with these moderator values show?* The What-if tab of
+   Step 16b predicts it, with a confidence and a prediction interval and
+   flags for extrapolation.
+
+Validation 29 checks these methods on simulated data where the answer is
+known (see [Statistical methods](#5-statistical-methods)).
+
 **Step 16b – Predictive Benchmark.** Which model predicts the effect size of a
 *new study* best? Tick the moderators (those of Step 16 are ticked for you)
-and choose 5 or 10 repeats. Four models are fitted without some studies and
-scored on them:
+and choose 5 or 10 repeats. Four models (five with tuning) are fitted without
+some studies and scored on them:
 - the **weighted mean** of the training studies (the reference, R² = 0);
 - the **multilevel meta-regression** with linear terms (REML, τ² and σ²,
   sampling covariances of Step 6 kept);
@@ -741,7 +762,10 @@ scale (ratio and % change, or r), as in Steps 7 and 9. Each scenario is kept
 in a table for comparison, in the Detailed Statistics, the Results text and
 the Excel report (*What-if Scenarios*). Scenarios are not stored in the
 project file. A prediction takes a few seconds to a minute, depending on the
-model, the number of resamples and the size of the data.
+model, the number of resamples and the size of the data. The tuned boosted
+trees use the settings tuned once on all compared rows, held fixed: the
+bootstrap and CV+ refits do not repeat the tuning, so their intervals leave
+out the uncertainty of the tuning itself (the card says so).
 
 ### Publication bias
 
@@ -1123,15 +1147,53 @@ to the truth when the true effects were skewed, while the parametric share
 CI covered poorly when the true share was below 0.15; use the bootstrap CI
 there. With 15 studies, coverage was slightly below nominal.
 
+**Machine learning (Steps 16 and 16b).** All models use random-effects
+weights 1/(vᵢ + τ²), with τ² the total heterogeneity of the overall model
+(τ² + σ² for a three-level model).
+- *Meta-forest*: a random forest whose trees are grown on bootstrap samples
+  of whole studies (Van Lissa, 2020; scikit-learn, Pedregosa et al., 2011).
+- *Importance*: permutation importance on held-out studies.
+- *Explanations*: exact tree SHAP values (Lundberg & Lee, 2017; Lundberg et
+  al., 2020), accumulated local effects (Apley & Zhu, 2020), and partial
+  dependence with ICE curves (Friedman, 2001; Goldstein et al., 2015).
+- *Cross-validation*: always holds out whole studies (Roberts et al., 2017).
+  Row-wise splits appear only in the leakage check.
+- *Benchmark*: the multilevel meta-regression (Van den Noortgate et al.,
+  2013) and gradient-boosted trees (XGBoost; Chen & Guestrin, 2016). The
+  boosted trees can be tuned by nested cross-validation whose inner folds
+  also hold out whole studies.
+- *What-if intervals*: a cluster bootstrap of studies for the CI (Field &
+  Welsh, 2007), and the CV+ prediction interval (Barber et al., 2021) with
+  whole studies held out and each study weighted once (Dunn et al., 2023).
+
+Validation 29 checks the methods on simulated three-level data. Over 20
+datasets each:
+- *Threshold*: SHAP, ALE and partial dependence all placed a threshold at
+  dose 5 within ±1 every time (mean location 5.0). The curves rose by
+  about 0.5 (max − min, noise wiggles included) for a true step of 0.4.
+- *Interactions*: the screen behaved as described in Step 16.
+- *Prediction interval*: the 95% CV+ interval covered 96.5–97.8% of new
+  studies for all three models (slightly conservative).
+- *Leakage*: with no moderator effect and a moderator that only identifies
+  the study, holding out whole studies gave R² −0.23, while row-wise folds
+  gave +0.38, the optimism that the leakage check shows.
+
 ### References
 
 Methods (the generated Methods text of each step cites the full set):
 
+- Apley, D. W., & Zhu, J. (2020). Visualizing the effects of predictor variables in black box supervised learning models. *Journal of the Royal Statistical Society: Series B (Statistical Methodology)*, 82(4), 1059–1086. https://doi.org/10.1111/rssb.12377
+- Barber, R. F., Candès, E. J., Ramdas, A., & Tibshirani, R. J. (2021). Predictive inference with the jackknife+. *The Annals of Statistics*, 49(1), 486–507. https://doi.org/10.1214/20-AOS1965
 - Barendregt, J. J., Doi, S. A., Lee, Y. Y., Norman, R. E., & Vos, T. (2013). Meta-analysis of prevalence. *Journal of Epidemiology and Community Health*, 67(11), 974–978. https://doi.org/10.1136/jech-2013-203104
 - Baujat, B., Mahé, C., Pignon, J.-P., & Hill, C. (2002). A graphical method for exploring heterogeneity in meta-analyses: Application to a meta-analysis of 65 trials. *Statistics in Medicine*, 21(18), 2641–2652. https://doi.org/10.1002/sim.1221
 - Borenstein, M., Hedges, L. V., Higgins, J. P. T., & Rothstein, H. R. (2009). *Introduction to meta-analysis*. John Wiley & Sons.
+- Chen, T., & Guestrin, C. (2016). XGBoost: A scalable tree boosting system. In *Proceedings of the 22nd ACM SIGKDD International Conference on Knowledge Discovery and Data Mining* (pp. 785–794). https://doi.org/10.1145/2939672.2939785
+- Dunn, R., Wasserman, L., & Ramdas, A. (2023). Distribution-free prediction sets for two-layer hierarchical models. *Journal of the American Statistical Association*, 118(544), 2491–2502. https://doi.org/10.1080/01621459.2022.2060112
 - Efron, B. (1987). Better bootstrap confidence intervals. *Journal of the American Statistical Association*, 82(397), 171–185. https://doi.org/10.1080/01621459.1987.10478410
+- Field, C. A., & Welsh, A. H. (2007). Bootstrapping clustered data. *Journal of the Royal Statistical Society: Series B (Statistical Methodology)*, 69(3), 369–390. https://doi.org/10.1111/j.1467-9868.2007.00593.x
+- Friedman, J. H. (2001). Greedy function approximation: A gradient boosting machine. *The Annals of Statistics*, 29(5), 1189–1232. https://doi.org/10.1214/aos/1013203451
 - Gleser, L. J., & Olkin, I. (2009). Stochastically dependent effect sizes. In H. Cooper, L. V. Hedges, & J. C. Valentine (Eds.), *The handbook of research synthesis and meta-analysis* (2nd ed., pp. 357–376). Russell Sage Foundation.
+- Goldstein, A., Kapelner, A., Bleich, J., & Pitkin, E. (2015). Peeking inside the black box: Visualizing statistical learning with plots of individual conditional expectation. *Journal of Computational and Graphical Statistics*, 24(1), 44–65. https://doi.org/10.1080/10618600.2014.907095
 - Hedges, L. V. (1981). Distribution theory for Glass's estimator of effect size and related estimators. *Journal of Educational Statistics*, 6(2), 107–128. https://doi.org/10.3102/10769986006002107
 - Hedges, L. V., Gurevitch, J., & Curtis, P. S. (1999). The meta-analysis of response ratios in experimental ecology. *Ecology*, 80(4), 1150–1156. https://doi.org/10.1890/0012-9658(1999)080[1150:TMAORR]2.0.CO;2
 - Higgins, J. P. T., & Thompson, S. G. (2002). Quantifying heterogeneity in a meta-analysis. *Statistics in Medicine*, 21(11), 1539–1558. https://doi.org/10.1002/sim.1186
@@ -1140,20 +1202,26 @@ Methods (the generated Methods text of each step cites the full set):
 - Krinsky, I., & Robb, A. L. (1986). On approximating the statistical properties of elasticities. *The Review of Economics and Statistics*, 68(4), 715–719. https://doi.org/10.2307/1924536
 - Lajeunesse, M. J. (2011). On the meta-analysis of response ratios for studies with correlated and multi-group designs. *Ecology*, 92(11), 2049–2055. https://doi.org/10.1890/11-0423.1
 - Lajeunesse, M. J. (2015). Bias and correction for the log response ratio in ecological meta-analysis. *Ecology*, 96(8), 2056–2063. https://doi.org/10.1890/14-2402.1
+- Lundberg, S. M., & Lee, S.-I. (2017). A unified approach to interpreting model predictions. *Advances in Neural Information Processing Systems*, 30, 4765–4774. https://doi.org/10.48550/arXiv.1705.07874
+- Lundberg, S. M., Erion, G., Chen, H., DeGrave, A., Prutkin, J. M., Nair, B., Katz, R., Himmelfarb, J., Bansal, N., & Lee, S.-I. (2020). From local explanations to global understanding with explainable AI for trees. *Nature Machine Intelligence*, 2(1), 56–67. https://doi.org/10.1038/s42256-019-0138-9
 - Mathur, M. B., & VanderWeele, T. J. (2019). New metrics for meta-analyses of heterogeneous effects. *Statistics in Medicine*, 38(8), 1336–1342. https://doi.org/10.1002/sim.8057
 - Mathur, M. B., & VanderWeele, T. J. (2020). Robust metrics and sensitivity analyses for meta-analyses of heterogeneous effects. *Epidemiology*, 31(3), 356–358. https://doi.org/10.1097/EDE.0000000000001180
+- Nakagawa, S., & Santos, E. S. A. (2012). Methodological issues and advances in biological meta-analysis. *Evolutionary Ecology*, 26(5), 1253–1274. https://doi.org/10.1007/s10682-012-9555-5
 - Nakagawa, S., Lagisz, M., Jennions, M. D., et al. (2022). Methods for testing publication bias in ecological and evolutionary meta-analyses. *Methods in Ecology and Evolution*, 13(1), 4–21. https://doi.org/10.1111/2041-210X.13724
 - Nakagawa, S., Noble, D. W. A., Lagisz, M., et al. (2023). A robust and readily implementable method for the meta-analysis of response ratios with and without missing standard deviations. *Ecology Letters*, 26(2), 232–244. https://doi.org/10.1111/ele.14144
 - Nakagawa, S., Poulin, R., Mengersen, K., Reinhold, K., Engqvist, L., Lagisz, M., & Senior, A. M. (2015). Meta-analysis of variation: ecological and evolutionary applications and beyond. *Methods in Ecology and Evolution*, 6(2), 143–152. https://doi.org/10.1111/2041-210X.12309
-- Nakagawa, S., & Santos, E. S. A. (2012). Methodological issues and advances in biological meta-analysis. *Evolutionary Ecology*, 26(5), 1253–1274. https://doi.org/10.1007/s10682-012-9555-5
 - Oehlert, G. W. (1992). A note on the delta method. *The American Statistician*, 46(1), 27–29. https://doi.org/10.1080/00031305.1992.10475842
+- Pedregosa, F., Varoquaux, G., Gramfort, A., Michel, V., Thirion, B., Grisel, O., Blondel, M., Prettenhofer, P., Weiss, R., Dubourg, V., Vanderplas, J., Passos, A., Cournapeau, D., Brucher, M., Perrot, M., & Duchesnay, É. (2011). Scikit-learn: Machine learning in Python. *Journal of Machine Learning Research*, 12, 2825–2830.
 - Pustejovsky, J. E., & Tipton, E. (2018). Small-sample methods for cluster-robust variance estimation and hypothesis testing in fixed effects models. *Journal of Business & Economic Statistics*, 36(4), 672–683. https://doi.org/10.1080/07350015.2016.1247004
 - Pustejovsky, J. E., & Tipton, E. (2022). Meta-analysis with robust variance estimation: Expanding the range of working models. *Prevention Science*, 23(3), 425–438. https://doi.org/10.1007/s11121-021-01246-3
+- Roberts, D. R., Bahn, V., Ciuti, S., Boyce, M. S., Elith, J., Guillera-Arroita, G., Hauenstein, S., Lahoz-Monfort, J. J., Schröder, B., Thuiller, W., Warton, D. I., Wintle, B. A., Hartig, F., & Dormann, C. F. (2017). Cross-validation strategies for data with temporal, spatial, hierarchical, or phylogenetic structure. *Ecography*, 40(8), 913–929. https://doi.org/10.1111/ecog.02881
 - Rodriguez, J. E., Williams, D. R., & Bürkner, P.-C. (2023). Heterogeneous heterogeneity by default: Testing categorical moderators in mixed-effects meta-analysis. *British Journal of Mathematical and Statistical Psychology*, 76(2), 402–433. https://doi.org/10.1111/bmsp.12299
 - Rubio-Aparicio, M., López-López, J. A., Viechtbauer, W., et al. (2020). Testing categorical moderators in mixed-effects meta-analysis in the presence of heteroscedasticity. *The Journal of Experimental Education*, 88(2), 288–310. https://doi.org/10.1080/00220973.2018.1561404
 - Rubio-Aparicio, M., Sánchez-Meca, J., López-López, J. A., et al. (2017). Analysis of categorical moderators in mixed-effects meta-analysis: Consequences of using pooled versus separate estimates of the residual between-studies variances. *British Journal of Mathematical and Statistical Psychology*, 70(3), 439–456. https://doi.org/10.1111/bmsp.12092
 - Stanley, T. D., & Doucouliagos, H. (2014). Meta-regression approximations to reduce publication selection bias. *Research Synthesis Methods*, 5(1), 60–78. https://doi.org/10.1002/jrsm.1095
 - Tipton, E., & Pustejovsky, J. E. (2015). Small-sample adjustments for tests of moderators and model fit using robust variance estimation in meta-regression. *Journal of Educational and Behavioral Statistics*, 40(6), 604–634. https://doi.org/10.3102/1076998615606099
+- Van den Noortgate, W., López-López, J. A., Marín-Martínez, F., & Sánchez-Meca, J. (2013). Three-level meta-analysis of dependent effect sizes. *Behavior Research Methods*, 45(2), 576–594. https://doi.org/10.3758/s13428-012-0261-6
+- Van Lissa, C. J. (2020). Small sample meta-analyses: Exploring heterogeneity using MetaForest. In R. van de Schoot & M. Miočević (Eds.), *Small sample size solutions* (pp. 186–202). Routledge. https://doi.org/10.4324/9780429273872-16
 - Wang, C.-C., & Lee, W.-C. (2019). A simple method to estimate prediction intervals and predictive distributions: Summarizing meta-analyses beyond means and confidence intervals. *Research Synthesis Methods*, 10(2), 255–266. https://doi.org/10.1002/jrsm.1345
 
 Built-in example datasets:
@@ -1312,7 +1380,15 @@ simulated edge cases: shared controls, missing years, singletons, unbalanced
 clusters). They reach code paths your data may not use; validations that use
 only them (6 and 8) are *skipped* while the box is unticked. The Monte Carlo
 validations (2, 5, 9, 27: bias and coverage) and the unit tests (11) use generic
-simulated data and do not depend on your analysis.
+simulated data and do not depend on your analysis. So does Validation 29
+(machine learning): it simulates three-level data with a known threshold, a
+known interaction or no moderator effect, and checks Steps 16 and 16b. The
+checks are SHAP, ALE and partial dependence finding the threshold; the
+interaction screen finding true interactions while rarely flagging additive
+pairs; the coverage of the CV+ prediction interval on new studies; and folds
+that hold out whole studies, against the leakage of row-wise folds. It needs
+the Step 16 cell to have been run (not used) and takes about 3–5 min, with a
+time budget (`V29_MAX_MINUTES`).
 
 The summary cell exports the results, with package versions, to
 `cometa_validation_results.json`.

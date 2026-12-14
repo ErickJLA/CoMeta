@@ -25,8 +25,11 @@ All notable changes to CoMeta will be documented in this file.
   forest and in 5 lighter forests refitted without one fifth of the studies;
   a pair is reported only when it is mutual, first in at least 4 of 5
   subsamples from both sides, and moves the predictions by at least 5% of
-  their spread (in simulations, this rejected the spurious pairs a forest
-  fits to an additive truth and kept a real interaction).
+  their spread. In simulations (Validation 29) it found a true two-way
+  interaction every time and a weaker one in 9 of 10 datasets; on an
+  additive truth it highlighted about 3% of all possible pairs (1 to 2
+  datasets in 10 showed one false lead), so highlighted pairs are leads to
+  test.
 - Step 16: Results text (cross-validated R², leads, directions,
   interactions), with a caution when the forest predicts no better than the
   mean; an Excel report (Detailed Statistics, *Permutation Importance*,
@@ -73,7 +76,24 @@ All notable changes to CoMeta will be documented in this file.
   frequent value of each and the most frequent combination, and the R² gain
   over the fixed settings with a verdict (improved: ≥ 0.02 in ≥ 80% of the
   repeats). Also in the dashboard notes, the Methods/Results text, the Excel
-  report (*Tuning* sheet), the What-if tab and the project file.
+  report (*Tuning* sheet), the What-if tab and the project file. In the
+  What-if tab the tuned trees keep the settings tuned on all rows: the
+  bootstrap and CV+ refits do not repeat the tuning, and the card, the
+  Detailed Statistics and the Methods text say so.
+- **Validation 29: Machine learning, simulation** (new cell before the
+  summary; no R needed; about 3–5 min, time budget `V29_MAX_MINUTES`).
+  Simulated three-level data with known truths, 20 datasets each. It checks
+  that SHAP, ALE and partial dependence locate a threshold; that the
+  interaction screen finds true two-way interactions and rarely highlights
+  pairs on an additive truth (the share of datasets with a false lead is
+  reported); that the 95% grouped CV+ prediction interval covers new
+  studies (96.5–97.8% for the meta-regression, meta-forest and boosted
+  trees); and that study folds never split a study, while row-wise folds
+  overstate R² when a moderator identifies the study (R² −0.23 holding out
+  studies against +0.38 row-wise, with no true effect). 16 graded checks.
+- README: a short machine-learning workflow (Steps 16 → 16b → What-if), a
+  *Machine learning* paragraph in the Statistical methods with the
+  simulation results, and the machine-learning references.
 - Cell 1b: the benchmark (`ml_benchmark`) and its parts (`ml_mv_design`,
   `ml_mv_fit_predict`, `ml_study_blocks`, `ml_xgb_frame`, `ml_xgb_fit`,
   `ml_xgb_contributions`, `ml_xgb_tune`); the meta-forest (`ClusterBootstrapForest`,
@@ -88,7 +108,8 @@ All notable changes to CoMeta will be documented in this file.
 - Unit tests for the predictive-model helpers and the benchmark (unseen levels,
   fold fallback, unordered categories in XGBoost, same complete rows) and the
   what-if predictor (defaults, extrapolation flags, interval coverage,
-  reproducibility).
+  reproducibility) and the nested tuning (inner folds hold out whole studies,
+  same choice every run, off by default, skipped below 20 studies).
 
 ### Changed
 - Step 16 gives the same numbers for the same data in every session. Before,
