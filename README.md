@@ -658,8 +658,27 @@ scored on them:
 - the **multilevel meta-regression** with linear terms (REML, τ² and σ²,
   sampling covariances of Step 6 kept);
 - the **meta-forest** of Step 16;
-- **boosted trees** (XGBoost, fixed cautious settings, not tuned).
+- **boosted trees** (XGBoost, fixed cautious settings).
   Categorical moderators are split as unordered levels, not given an order.
+
+**Tuning (optional).** The box *Also tune the boosted trees (nested
+cross-validation)* is off by default, and the fast benchmark with fixed
+settings stays the main comparison. Ticked, it adds a fifth model: boosted
+trees whose settings are chosen inside each training set from 12
+combinations of tree depth (2, 3, 4), learning rate (0.03, 0.1) and minimum
+child weight (3, 10). The choice uses an inner 3-fold cross-validation that
+also holds out whole studies and scores with the same random-effects
+weights, so the held-out studies never help to pick the settings. The
+meta-forest is not tuned: forests are little sensitive to their settings and
+slow in nested loops. The box is greyed out below 20 studies, and a note
+gives a range for the extra run time before you run it (37 extra
+boosted-tree fits per outer fold: about 20 s for 100 effect sizes, about 2
+min for 900). The Detailed Statistics
+show the settings chosen in each outer fold, how often each value was
+chosen, the most frequent combination, and whether tuning improved R² over
+the fixed settings (by at least 0.02 in at least 4 of 5 repeats). The
+settings chosen on all rows are used by the tuned model in the What-if tab;
+the Excel report adds a *Tuning* sheet.
 
 Every model uses the **same rows** and the **same splits**: repeated 5-fold
 cross-validation that holds out whole studies, with the random-effects
@@ -701,7 +720,7 @@ The **🔮 What-if** tab predicts the effect size of a study with moderator
 values you choose. Every moderator starts at a typical value (the median, or
 the most frequent level), so you only change the ones you care about. The
 model defaults to the best one in the benchmark; you can switch to the
-meta-forest, boosted trees or the meta-regression to compare. If the chosen
+meta-forest, boosted trees (fixed or tuned) or the meta-regression to compare. If the chosen
 model's cross-validated R² is ≤ 0, a caution says its scenario predictions
 are no better than the overall mean. Each prediction comes with:
 - a **confidence interval** from a cluster bootstrap (the model refitted on

@@ -63,9 +63,20 @@ All notable changes to CoMeta will be documented in this file.
   Detailed Statistics, the Results text and the Excel report. In simulations
   the 95% prediction interval covered 96–97% of new studies for all three
   models.
+- **Step 16b, optional tuning** (checkbox, off by default; greyed out below
+  20 studies, with an estimated run time). Adds boosted trees tuned by nested
+  cross-validation: in each outer training set, an inner 3-fold
+  cross-validation holding out whole studies, scored by the weighted MSE with
+  the random-effects weights, picks one of 12 settings (depth 2/3/4, learning
+  rate 0.03/0.1, minimum child weight 3/10). The meta-forest is not tuned.
+  The Detailed Statistics report the settings chosen per outer fold, the most
+  frequent value of each and the most frequent combination, and the R² gain
+  over the fixed settings with a verdict (improved: ≥ 0.02 in ≥ 80% of the
+  repeats). Also in the dashboard notes, the Methods/Results text, the Excel
+  report (*Tuning* sheet), the What-if tab and the project file.
 - Cell 1b: the benchmark (`ml_benchmark`) and its parts (`ml_mv_design`,
   `ml_mv_fit_predict`, `ml_study_blocks`, `ml_xgb_frame`, `ml_xgb_fit`,
-  `ml_xgb_contributions`); the meta-forest (`ClusterBootstrapForest`,
+  `ml_xgb_contributions`, `ml_xgb_tune`); the meta-forest (`ClusterBootstrapForest`,
   `ml_forest_pipeline`), its τ² (`ml_null_tau2`) and the candidate moderators
   (`ml_candidate_moderators`) moved here from Step 16 so both steps use the
   same code (Step 16's results are unchanged, bit for bit).
