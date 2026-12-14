@@ -697,6 +697,33 @@ repeat, every held-out prediction and the fold log. Without `xgboost`, the
 other three models are still compared. A run takes about a minute for 1,000
 effect sizes with 5 repeats; a progress bar shows each fit.
 
+The **🔮 What-if** tab predicts the effect size of a study with moderator
+values you choose. Every moderator starts at a typical value (the median, or
+the most frequent level), so you only change the ones you care about. The
+model defaults to the best one in the benchmark; you can switch to the
+meta-forest, boosted trees or the meta-regression to compare. If the chosen
+model's cross-validated R² is ≤ 0, a caution says its scenario predictions
+are no better than the overall mean. Each prediction comes with:
+- a **confidence interval** from a cluster bootstrap (the model refitted on
+  100, 200 or 500 resamples of whole studies; meta-forests with 100 trees
+  each): how sure the model is about its average for such a study;
+- a **prediction interval** from grouped CV+ (Barber et al. 2021): where the
+  effect size of one new study like this should fall, with its own deviation
+  and sampling error. Whole studies are held out and each study counts once
+  (Dunn et al. 2023). In simulations its 95% interval covered 96–97% of new
+  studies;
+- two **extrapolation checks**: (a) a value outside a moderator's observed
+  range, and (b) a sparse combination: fewer than 3 studies within a Gower
+  distance of 0.10 over all moderators, even when each value is in range.
+
+For lnRR, log odds ratios, log risk ratios, lnCVR, logit proportions and
+Fisher's z, the prediction and both intervals are also shown on the original
+scale (ratio and % change, or r), as in Steps 7 and 9. Each scenario is kept
+in a table for comparison, in the Detailed Statistics, the Results text and
+the Excel report (*What-if Scenarios*). Scenarios are not stored in the
+project file. A prediction takes a few seconds to a minute, depending on the
+model, the number of resamples and the size of the data.
+
 ### Publication bias
 
 **Step 17 – Egger's Test & Trim-and-Fill.**

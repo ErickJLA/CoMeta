@@ -50,6 +50,19 @@ All notable changes to CoMeta will be documented in this file.
   logged. Dashboard, figure (scores per repeat) with recipe, Detailed
   Statistics, Methods/Results text, Excel report (scores per repeat,
   held-out predictions, fold log) and project-file support.
+- **Step 16b, 🔮 What-if tab**: predicts the effect size for chosen moderator
+  values (form pre-filled with medians and most frequent levels) with the best
+  benchmark model or another one (meta-forest, boosted trees,
+  meta-regression), with a caution when that model's cross-validated R² ≤ 0.
+  Reports the prediction, a cluster-bootstrap CI (Field & Welsh 2007) and a
+  grouped CV+ prediction interval for a new study (Barber et al. 2021; each
+  study weighted once, Dunn et al. 2023), on the analysis scale and, for log
+  ratios, logit proportions and Fisher's z, on the original scale. Flags values
+  outside a moderator's observed range and sparse combinations (fewer than 3
+  studies within Gower distance 0.10). Scenarios are listed in a table, the
+  Detailed Statistics, the Results text and the Excel report. In simulations
+  the 95% prediction interval covered 96–97% of new studies for all three
+  models.
 - Cell 1b: the benchmark (`ml_benchmark`) and its parts (`ml_mv_design`,
   `ml_mv_fit_predict`, `ml_study_blocks`, `ml_xgb_frame`, `ml_xgb_fit`,
   `ml_xgb_contributions`); the meta-forest (`ClusterBootstrapForest`,
@@ -57,11 +70,14 @@ All notable changes to CoMeta will be documented in this file.
   (`ml_candidate_moderators`) moved here from Step 16 so both steps use the
   same code (Step 16's results are unchanged, bit for bit).
 - References: Chen & Guestrin (2016) for XGBoost; Roberts et al. (2017) for
-  cross-validation that holds out groups.
+  cross-validation that holds out groups; Barber et al. (2021), Dunn et al.
+  (2023) and Field & Welsh (2007) for the what-if intervals.
 - `shap` (optional) and `xgboost` (optional, for Step 16b) in
   `REQUIRED_PACKAGES`.
 - Unit tests for the predictive-model helpers and the benchmark (unseen levels,
-  fold fallback, unordered categories in XGBoost, same complete rows).
+  fold fallback, unordered categories in XGBoost, same complete rows) and the
+  what-if predictor (defaults, extrapolation flags, interval coverage,
+  reproducibility).
 
 ### Changed
 - Step 16 gives the same numbers for the same data in every session. Before,

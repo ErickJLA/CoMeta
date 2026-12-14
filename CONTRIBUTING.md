@@ -237,6 +237,8 @@ held-out studies:
 | `ml_benchmark(df, eff_col, var_col, features, ...)` | Step 16b: every model on the same complete rows and folds; leakage check; boosted trees on all rows; XGBoost SHAP. Returns a JSON-friendly dict. |
 | `ml_mv_design`, `ml_mv_fit_predict`, `ml_study_blocks` | The meta-regression in one fold: design with unseen-level and aliased-column handling, fit by `fit_blocks` on whole-study VCV blocks, fallback to the mean (logged) instead of an exception. |
 | `ml_xgb_frame`, `ml_xgb_fit`, `ml_xgb_contributions` | XGBoost with pandas categories (unordered levels, fixed level list), `ML_XGB_PARAMS`, weights rescaled to mean 1, and `pred_contribs` SHAP. |
+| `ml_whatif_data`, `ml_whatif_defaults`, `ml_fit_predictor`, `ml_whatif_models` | What-if: the benchmark's rows, typical values, one fitted model of any kind (bootstrap duplicates of a study count as separate studies), and the full model plus the fold models and held-out residuals. |
+| `ml_cv_plus_interval`, `ml_cluster_bootstrap_ci`, `ml_extrapolation`, `ml_whatif_predict` | Grouped CV+ prediction interval (studies weighted once), cluster-bootstrap percentile CI, range and Gower-distance checks (`ML_NEAR_GOWER`, `ML_NEAR_MIN_STUDIES`), and one scenario's full result. |
 
 Tree models react to differences in the 15th digit (exact ties between
 candidate splits), and a refitted τ² differs in about the 7th: always go
