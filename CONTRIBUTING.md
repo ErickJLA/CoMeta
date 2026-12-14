@@ -95,7 +95,7 @@ Steps 7–24 "Save analysis" → project file (data versions + named analyses:
 | **1b. Statistical Engine** | `FitSpec`, `build_fit_spec`, `fit_mv`, `fit_blocks`, `fit_cr2`, `compare_fits`, `pseudo_r2`, row accounting, VCV slicing, proportion of meaningful effects. |
 | **2–6. Data** | Ingestion and column mapping, derived columns (Step 2b; the rule engine `apply_derived_rules` / `derived_formula` is in Cell 1, block "DERIVED COLUMNS"), global filters, cleaning and shared-control detection, effect-size choice, effect sizes and sampling VCVs (`build_vcv_matrices`). |
 | **7. Overall model** | Fixed-effect, two-level and three-level models, heterogeneity, prediction interval, Methods/Results text. |
-| **8–16. Moderators** | Subgroups, proportion of meaningful effects, meta-regression, splines, meta-forest, with their plots. |
+| **8–16b. Moderators** | Subgroups, proportion of meaningful effects, meta-regression, splines, meta-forest, predictive benchmark (16b), with their plots. |
 | **17–20. Publication bias** | Egger, trim-and-fill, PET-PEESE, time-lag test, the overview of all of them (19c), funnel plot. |
 | **21–26. Sensitivity and complementary analyses** | Leave-one-out, Baujat, cumulative meta-analysis, maps, trends. |
 | **27. Project File** | Project manager, warnings log. |
@@ -232,6 +232,11 @@ held-out studies:
 | `ml_forest_shap(trees, Xt)` | Exact SHAP values of an average of scikit-learn trees (one `shap.TreeExplainer` call, in C++), the base value and an additivity check. |
 | `ml_top_partner(j, shap_values, Xt)`, `ml_interaction_strength(...)` | A moderator's strongest interaction partner (approximate ranking) and the size of that interaction in effect-size units. The Step 16 rule uses `ML_INTERACTION_MIN_REPEATS` and `ML_INTERACTION_MIN_SIZE`. |
 | `ml_ale`, `ml_pdp_ice`, `ml_direction` | Accumulated local effects, partial dependence with ICE curves, and the direction of a moderator's SHAP values (Spearman ρ, or mean per level). |
+| `ClusterBootstrapForest`, `ml_forest_pipeline(X, n_estimators, oob_score, random_state)` | The meta-forest of Steps 16 and 16b (cluster bootstrap by study, median / 'Missing' imputation, ordinal codes). |
+| `ml_null_tau2(y, v, cfg)`, `ml_candidate_moderators(df, cfg)` | τ² for the weights (overall model, else DerSimonian–Laird) and the columns offered as moderators. |
+| `ml_benchmark(df, eff_col, var_col, features, ...)` | Step 16b: every model on the same complete rows and folds; leakage check; boosted trees on all rows; XGBoost SHAP. Returns a JSON-friendly dict. |
+| `ml_mv_design`, `ml_mv_fit_predict`, `ml_study_blocks` | The meta-regression in one fold: design with unseen-level and aliased-column handling, fit by `fit_blocks` on whole-study VCV blocks, fallback to the mean (logged) instead of an exception. |
+| `ml_xgb_frame`, `ml_xgb_fit`, `ml_xgb_contributions` | XGBoost with pandas categories (unordered levels, fixed level list), `ML_XGB_PARAMS`, weights rescaled to mean 1, and `pred_contribs` SHAP. |
 
 Tree models react to differences in the 15th digit (exact ties between
 candidate splits), and a refitted τ² differs in about the 7th: always go

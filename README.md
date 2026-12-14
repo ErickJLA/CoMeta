@@ -650,6 +650,53 @@ size, such as `fold_change`, `Response_Ratio`, `Odds_Ratio` and CI bounds, are
 never offered as moderators here or in Steps 8, 12 and 14. Neither is any
 numeric column whose ranks match the effect size exactly.
 
+**Step 16b – Predictive Benchmark.** Which model predicts the effect size of a
+*new study* best? Tick the moderators (those of Step 16 are ticked for you)
+and choose 5 or 10 repeats. Four models are fitted without some studies and
+scored on them:
+- the **weighted mean** of the training studies (the reference, R² = 0);
+- the **multilevel meta-regression** with linear terms (REML, τ² and σ²,
+  sampling covariances of Step 6 kept);
+- the **meta-forest** of Step 16;
+- **boosted trees** (XGBoost, fixed cautious settings, not tuned).
+  Categorical moderators are split as unordered levels, not given an order.
+
+Every model uses the **same rows** and the **same splits**: repeated 5-fold
+cross-validation that holds out whole studies, with the random-effects
+weights 1/(v + τ²) in the fits and in the scores. Rows with a missing
+moderator are left out of the comparison (the meta-regression needs every
+value), and the dashboard says how many. When rows were left out, a
+reference row shows boosted trees trained on **all** rows, with the missing
+values handled by the trees, so you can see whether keeping the incomplete
+studies helps.
+
+The **Results** dashboard gives:
+- the scores of each model: R² (mean and range over repeats), RMSE, MAE, and
+  how often it beats the meta-regression;
+- a plain-words verdict: no model beats the mean, the linear model is
+  enough, or the trees are consistently better (by at least 0.02 in R², in at
+  least 4 of 5 repeats), which points to non-linear effects or interactions
+  to look at in Step 16's Explain tab;
+- a **leakage check**: the tree models scored again with random splits of
+  effect sizes, which put effect sizes of one study on both sides and
+  overstate the prediction of new studies;
+- notes: the study-count warnings, the moderators that never vary within a
+  study, and the folds where the meta-regression needed help;
+- the moderators the boosted trees use (mean |SHAP|, from XGBoost's own
+  exact tree SHAP values).
+
+When a training fold lacks a level of a categorical moderator, the
+meta-regression predicts those rows at the weighted average of the levels it
+knows. When it cannot be fitted at all on a fold (e.g. too few studies for
+its terms), the rows of that fold get the weighted mean. Both are logged
+fold by fold in the **Detailed Statistics**; the benchmark never stops for
+them. The **📈 Figure** tab plots R², RMSE or MAE per repeat for each model
+(with the random-split scores as hollow points), with the shared figure
+options, a caption and a plot recipe. The Excel report adds the scores per
+repeat, every held-out prediction and the fold log. Without `xgboost`, the
+other three models are still compared. A run takes about a minute for 1,000
+effect sizes with 5 repeats; a progress bar shows each fit.
+
 ### Publication bias
 
 **Step 17 – Egger's Test & Trim-and-Fill.**
@@ -803,6 +850,7 @@ A **project file** (`.json`) keeps your work across days in one file:
   (e.g. the pooled effect with its CI, or each subgroup's estimate). For Steps
   12–24 the step's own options are kept too (moderators, types and reference
   levels; spline moderator, df and adjustments; meta-forest moderators;
+  benchmark moderators and repeats;
   PET-PEESE threshold and precision term; time-lag precision term; cumulative
   aggregation and order);
 - a **log** of what changed in each revision.
@@ -810,7 +858,7 @@ A **project file** (`.json`) keeps your work across days in one file:
 **Saving.** Every analysis step has a **💾 Save analysis** bar: Steps 7, 9, 9b,
 12 (meta-regression), 14 (spline), 17 (Egger and trim-and-fill), 19b (time-lag)
 and 24 (cumulative) in their *💾 Export & Save* tab; Steps 16 (meta-forest),
-19 (PET-PEESE) and 21 (leave-one-out) in a *💾 Save* tab.
+16b (predictive benchmark), 19 (PET-PEESE) and 21 (leave-one-out) in a *💾 Save* tab.
 Type a name (and, if you like, a note), then click *Save analysis & download
 project*. The analysis is added to the open project and the whole project is
 downloaded as a new revision, `<project>_project_r012.json`: the newest file is

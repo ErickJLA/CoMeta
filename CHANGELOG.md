@@ -34,9 +34,34 @@ All notable changes to CoMeta will be documented in this file.
   cross-validated R², the mean |SHAP| values and the highlighted interactions.
 - Steps 9, 12 and 14: a "post hoc test" note when a moderator tested there
   was flagged by the meta-forest in the same session.
+- **Step 16b – Predictive Benchmark** (new cell after Step 16). Compares the
+  weighted mean, the multilevel meta-regression with linear terms, the
+  meta-forest and boosted trees (XGBoost; native unordered categorical
+  splits, fixed settings) on the same complete-case rows and the same
+  repeated 5-fold folds that hold out whole studies (5 or 10 repeats).
+  Reports weighted R² (against the training-fold mean), RMSE and MAE with
+  their range over repeats and how often each model beats the
+  meta-regression; a plain-words verdict; a leakage check (the tree models
+  with random row splits); when rows were dropped for missing moderators, a
+  reference row with boosted trees on all rows (missing values kept); and
+  XGBoost's exact tree SHAP values. The meta-regression never stops the
+  benchmark: a level missing from a training fold is predicted at the average
+  level, and a fold where it cannot be fitted falls back to the mean; both are
+  logged. Dashboard, figure (scores per repeat) with recipe, Detailed
+  Statistics, Methods/Results text, Excel report (scores per repeat,
+  held-out predictions, fold log) and project-file support.
+- Cell 1b: the benchmark (`ml_benchmark`) and its parts (`ml_mv_design`,
+  `ml_mv_fit_predict`, `ml_study_blocks`, `ml_xgb_frame`, `ml_xgb_fit`,
+  `ml_xgb_contributions`); the meta-forest (`ClusterBootstrapForest`,
+  `ml_forest_pipeline`), its τ² (`ml_null_tau2`) and the candidate moderators
+  (`ml_candidate_moderators`) moved here from Step 16 so both steps use the
+  same code (Step 16's results are unchanged, bit for bit).
+- References: Chen & Guestrin (2016) for XGBoost; Roberts et al. (2017) for
+  cross-validation that holds out groups.
 - `shap` (optional) and `xgboost` (optional, for Step 16b) in
   `REQUIRED_PACKAGES`.
-- Unit tests for the predictive-model helpers.
+- Unit tests for the predictive-model helpers and the benchmark (unseen levels,
+  fold fallback, unordered categories in XGBoost, same complete rows).
 
 ### Changed
 - Step 16 gives the same numbers for the same data in every session. Before,
