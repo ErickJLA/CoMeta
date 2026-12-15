@@ -650,8 +650,8 @@ mean (cross-validated R² ≤ 0), the dashboard card, a note above every
 figure of the Explain tab (SHAP, ALE, partial dependence), each caption and
 the text say that these patterns may be noise. In simulations (Validation
 29) the screen found a true two-way interaction in every dataset and a
-weaker one in most. With additive effects it highlighted about 3% of all
-possible pairs; the share of datasets with at least one false lead was 3 to
+weaker one in about half (9 of 20). With additive effects it highlighted
+about 2% of all possible pairs; the share of datasets with at least one false lead was 3 to
 20 in 100, depending on the design and the seed. Test a highlighted pair
 before reporting it.
 The SHAP figures need the `shap` package; without it, ALE and partial
@@ -1205,13 +1205,19 @@ Validation 29 checks the methods on simulated three-level data. Over 20
 datasets each:
 - *Threshold*: SHAP, ALE and partial dependence all placed a threshold at
   dose 5 within ±1 every time (mean location 5.0). The curves rose by
-  about 0.5 (max − min, noise wiggles included) for a true step of 0.4.
-- *Interactions*: the screen behaved as described in Step 16.
+  about 0.39 (max − min) for a true step of 0.4.
+- *Interactions*: a true interaction was found in 20 of 20 datasets and a
+  weaker one in 9 of 20; with additive effects 1.7% of all pairs were
+  highlighted (2 datasets in 20 had one false lead).
 - *Prediction interval*: the 95% CV+ interval covered 96.5–97.8% of new
   studies for all three models (slightly conservative).
 - *Leakage*: with no moderator effect and a moderator that only identifies
-  the study, holding out whole studies gave R² −0.23, while row-wise folds
-  gave +0.38, the optimism that the leakage check shows.
+  the study, holding out whole studies gave R² −0.13, while row-wise folds
+  gave +0.24, the optimism that the leakage check shows.
+- *Lead rule* (reported, not graded): with no moderator effect at all, the
+  rule flagged a lead in 15% of datasets (9 of 60 in a longer run), against
+  90–95% for the earlier rule (any positive mean importance). Fewer false
+  leads, but not none: a lead is still only a lead.
 
 ### References
 
@@ -1421,9 +1427,10 @@ known interaction or no moderator effect, and checks Steps 16 and 16b. The
 checks are SHAP, ALE and partial dependence finding the threshold; the
 interaction screen finding true interactions while rarely flagging additive
 pairs; the coverage of the CV+ prediction interval on new studies; and folds
-that hold out whole studies, against the leakage of row-wise folds. It needs
-the Step 16 cell to have been run (not used) and takes about 3–5 min, with a
-time budget (`V29_MAX_MINUTES`).
+that hold out whole studies, against the leakage of row-wise folds. It also
+reports (not graded) how often Step 16's lead rule flags a moderator when no
+moderator has an effect. It needs the Step 16 cell to have been run (not
+used) and takes about 5–8 min, with a time budget (`V29_MAX_MINUTES`).
 
 The summary cell exports the results, with package versions, to
 `cometa_validation_results.json`.
