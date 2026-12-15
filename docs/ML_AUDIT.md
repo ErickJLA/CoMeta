@@ -1,0 +1,823 @@
+# CoMeta 1.1.0 machine-learning module: technical audit
+
+For a methodological reviewer who has not read the notebook. It describes
+what the code does (branch `ML-Cometa`, December 2026): the statistics, the
+algorithms, the constants and the edge cases. Interface code is left out.
+Function names refer to `CoMeta.ipynb`. Cell 1b is the shared engine; Step 16
+and Step 16b are cells of their own.
+
+Notation:
+- *i* indexes effect sizes and *j* studies.
+- *y* is the effect size and *v* its sampling variance.
+- *w* is the analysis weight and *m* the number of studies.
+- "Fold" means a cross-validation fold.
+
+---
+
+## 1. Shared ML engine (Cell 1b)
+
+### 1.1 Canonical data: `ml_prepare`, `ml_round_sig`
+
+1. **Rows.** Effect sizes with a missing *y* or *v* are dropped, and so are
+   rows where *v* ≤ 0 or *v* is not numeric. Moderator values may be missing:
+   each step decides what to do with them (see 2.1 and 3.1).
+2. **Moderators** are sorted alphabetically by name.
+3. **Rounding.** *y*, *v* and every numeric moderator (not booleans) are
+   rounded to 8 significant digits:
+   x ↦ round(x·10^(7−⌊log₁₀|x|⌋)) / 10^(7−⌊log₁₀|x|⌋).
+   0, NaN and ±∞ are left as they are. The reason: tree learners break ties
+   between equally good splits on 15th-digit noise. Without rounding, the
+   same data reloaded from a project file gave different forests.
+4. **Row order.** Rows are sorted by (study label as text, *y*, *v*, each
+   moderator in alphabetical order). The sort is a stable mergesort with
+   missing values last; categorical moderators sort as text and missing as
+   "". The result does not depend on the input order of rows or moderators.
+   A unit test checks this.
+5. **Studies** come from the cluster column (default `id`, as text). If that
+   column is absent or has one value, every row is its own study and
+   `grouped = False`.
+
+### 1.2 Weights: `ml_weights`, `ml_null_tau2`
+
+w_i = 1 / (v_i + τ²_tot), clipped below at 1e-8.
+
+- τ²_tot is rounded to 4 significant digits, for the reproducibility reason
+  in 1.1.
+- **Source of τ²_tot** (`ml_null_tau2`):
+  - If Step 7 has run: τ²_tot = τ² + σ² of its overall model (between- plus
+    within-study variance of the three-level model), or τ² for a two-level
+    model.
+  - Otherwise: the DerSimonian–Laird τ² of the intercept-only model on the
+    analysed rows, with inverse-variance weights 1/v. This fallback ignores
+    the clustering.
+- **Shared controls are *not* in these weights.** They use the diagonal *v*
+  only. The sampling covariances of shared-control groups (from Step 6) enter
+  only the multilevel meta-regression of Step 16b (see 3.2). The trees, the
+  scores, the R² baseline and the CV+ interval all use the diagonal weights.
+- τ²_tot is estimated once, on all rows, including the studies that are
+  later held out (see 6.1).
+
+### 1.3 Folds: `ml_study_folds`
+
+There is no function called `ml_folds`; the fold function is
+`ml_study_folds(groups, n_splits=5, n_repeats, seed, by_study=True)`.
+
+For each repeat *r* = 0 … R−1, using one `numpy.random.default_rng(seed)`
+stream across all repeats:
+
+1. Let K = min(n_splits, m). If K < 2, it raises an error.
+2. The studies are visited in a random order (`rng.permutation`). Each study
+   joins the fold with the fewest effect sizes so far. Ties go to the lowest
+   fold index (`argmin`). This is a greedy balance on effect-size counts, not
+   on study counts.
+3. Each fold's test set is all rows of its studies; the training set is the
+   rest.
+
+The result: every row is in exactly one test fold per repeat, and no study is
+ever on both sides of a split. Fold sizes differ by at most the size of the
+largest study. The same seed gives the same folds.
+
+**Row-wise folds (leakage check).** With `by_study=False`, every row is
+relabelled as its own study and the same algorithm runs. These folds are used
+only in the leakage check of Step 16b.
+
+**Where folds are used:**
+
+| Use | K | Repeats | Seed |
+|---|---|---|---|
+| Step 16 permutation importance and CV R² | 5 | 1 | `random_state` (42) |
+| Step 16b benchmark | 5 | 5 or 10 | 42 |
+| Step 16b leakage check | 5, row-wise | same as benchmark | 42 |
+| Nested tuning, inner folds | 3 | 1 | outer seed + 1 |
+| What-if CV+ | 5 | 1 | 42 |
+| Interaction-screen subsamples | 5 (training part of fold 0 kept) | 5 | `random_state` + 1000 + r |
+
+### 1.4 Scores: `ml_mean_predictions`, `ml_oof_metrics`
+
+Every model predicts each held-out row once per repeat. This gives a
+prediction matrix of shape (R, n).
+
+**Reference prediction (baseline).** A held-out row gets the weighted mean of
+the *training* rows of its own fold:
+ȳ_train(k) = Σ_{i∈train(k)} w_i y_i / Σ_{i∈train(k)} w_i.
+The baseline therefore differs from fold to fold, and the full-data mean is
+never used.
+
+**Per repeat.** The held-out predictions of all K folds are pooled (rows with
+a non-finite prediction are skipped). With e_i = y_i − ŷ_i and
+e⁰_i = y_i − ȳ_train(k(i)):
+
+- R² = 1 − Σ w_i e_i² / Σ w_i (e⁰_i)². It is NaN if the denominator is 0.
+  R² = 0 means no better than the training-fold mean; a negative value means
+  worse.
+- RMSE = √( Σ w_i e_i² / Σ w_i ).
+- MAE = Σ w_i |e_i| / Σ w_i.
+
+**Across repeats.** The report gives the mean, the SD (ddof 1; 0 with one
+repeat), the minimum and the maximum of the R per-repeat values (NaNs
+ignored). No confidence interval is formed. The repeats reuse the same data,
+so their spread shows the instability of the split, not sampling uncertainty.
+
+**Step 16 OOB R².** This one is different. Each row is predicted by the trees
+whose cluster bootstrap left its study out. The baseline is the weighted mean
+of those out-of-bag rows (the full data, not a training fold).
+
+---
+
+## 2. Step 16: meta-forest and explanations
+
+### 2.1 Forest specification: `ml_forest_pipeline`, `ClusterBootstrapForest`
+
+**Preprocessing** is a scikit-learn `ColumnTransformer`, fitted on the
+training rows of each fit:
+- Numeric moderators: `SimpleImputer(strategy='median')`. Missing values are
+  filled with the training median.
+- Categorical moderators (text or category dtype):
+  - missing values become a level of their own, `'Missing'`;
+  - then `OrdinalEncoder` codes the levels as integers in sorted order;
+  - unseen levels get the code −1.
+
+  **The forest therefore splits nominal levels as if they were ordered**
+  (alphabetical codes). XGBoost in Step 16b does not (see 3.1).
+
+**The forest itself:**
+- 500 trees. Each is a `DecisionTreeRegressor` with `min_samples_leaf=3` and
+  `max_features=1.0` (every moderator is tried at every split). With all
+  moderators tried, this is bagging of trees on cluster bootstrap samples,
+  not a decorrelated random forest.
+- **Cluster bootstrap.** For each tree, m studies are drawn with replacement.
+  All rows of a drawn study enter, repeated as often as the study was drawn.
+  The weights *w* are the trees' `sample_weight`.
+- Within a tree, a study with many rows still adds many rows; this is
+  deliberate and documented. Equalising rows per study would trade against
+  precision weighting.
+- `min_samples_leaf` counts rows, not studies.
+- A single `RandomState(random_state)` (default 42) draws the clusters and
+  the per-tree seeds.
+- OOB R²: see 1.4. Without a study column, it falls back to an ordinary row
+  bootstrap.
+- The prediction is the unweighted mean of the trees.
+
+**Rows and guardrails.** Step 16 uses every row with *y* and *v*. Missing
+moderator values are imputed, not dropped. Step 16b instead uses complete
+cases (see 3.1), so the two steps can use different rows. The step refuses
+to run when:
+- there are fewer than 30 effect sizes;
+- there are fewer than 10 studies;
+- no moderator is selected.
+
+It warns below 30 studies, and lists the moderators that never vary within a
+study (for those, the sample size is the number of studies).
+
+**Permutation importance.**
+- For each of the 5 study folds, a forest is fitted on the training studies.
+  On the test rows, `sklearn.inspection.permutation_importance` then runs
+  with 10 permutations and scores the negative weighted MSE.
+- The importance is the mean over folds; its SD is the spread across folds.
+- The permutation shuffles **rows** of the test fold. A study-level moderator
+  is therefore shuffled across rows of the same study (see 6.4).
+- The out-of-fold predictions of these 5 forests give the CV R², RMSE and
+  MAE (1 repeat).
+
+### 2.2 SHAP: `ml_forest_shap`
+
+The fitted trees are batched as follows:
+1. They are placed in an empty `RandomForestRegressor` shell
+   (`estimators_ = trees`, `n_outputs_ = 1`).
+2. They go to `shap.TreeExplainer` in one call, which computes exact
+   path-dependent tree SHAP in C++ (Lundberg et al. 2020).
+3. Each tree's node weights are its own weighted training counts.
+
+The forest prediction is the mean of the trees, and TreeExplainer averages
+over the estimators in the same way. An additivity check is reported:
+max |Σ_p SHAP + base − prediction|, which is about 1e-12. A unit test checks
+it.
+
+SHAP values are computed on the **transformed** matrix (imputed numbers,
+ordinal codes) and mapped back one column per moderator; there is no one-hot
+encoding to sum back. Derived summaries:
+- **Mean |SHAP|**: Σ w|φ| / Σ w.
+- **Direction**:
+  - numeric moderators: Spearman ρ between the moderator value and its SHAP
+    value (missing rows excluded);
+  - categorical moderators: the weighted mean SHAP per level.
+
+**Missing values.** A row with a missing moderator was predicted at the
+imputed value (the median, or the level `'Missing'`). Its SHAP value is the
+contribution of that imputed value. In the figures these rows are drawn
+apart: hollow grey markers, or a "missing" slot. The direction summary
+excludes them and reports their count and their mean SHAP separately.
+
+Without the `shap` package, no SHAP values, directions or interaction screen
+are produced (`method = 'pdp'`). ALE and PDP/ICE are still produced.
+
+### 2.3 ALE and PDP/ICE: `ml_ale`, `ml_pdp_ice`
+
+**ALE is computed only for numeric moderators.** For categorical moderators
+the Explain tab shows partial dependence per level instead. There is no
+categorical ALE (no level ordering of the Apley & Zhu kind).
+
+**ALE** (Apley & Zhu 2020), 20 bins:
+1. The edges are the unique quantiles of the observed values at
+   0, 0.05, …, 1.
+2. Each row (with the moderator present) falls in interval k ∈ 1…K; the
+   minimum joins interval 1.
+3. The row is predicted with the moderator at the interval's lower and upper
+   edges; its other moderators keep their observed values (imputed if
+   missing, inside the pipeline).
+4. The local effect is the w-weighted mean difference in each interval; the
+   local effects are accumulated from 0.
+5. The curve is centred so that the w-weighted mean, over rows, of the
+   interval-midpoint values is 0.
+6. Rows with that moderator missing are not used. With fewer than 2 distinct
+   values, there is no ALE.
+
+**PDP and ICE** (Friedman 2001; Goldstein et al. 2015):
+- Grid: unique quantiles at 20 equally spaced probabilities (numeric), or
+  every level (categorical).
+- Every row (missing ones included) is predicted with the moderator set to
+  each grid value.
+- PDP is the w-weighted mean. ICE keeps 50 rows drawn at random with the
+  seed.
+- PDP extrapolates to unobserved combinations when moderators are
+  correlated. The documentation says to prefer ALE in that case.
+
+**Shape labels** (`_mf_shape`, on the ALE curve):
+- "increasing" if the downward movement is ≤ 20% of the total absolute
+  movement, and "decreasing" in the mirror case;
+- "rises then falls" or "falls then rises" if an interior extremum stands at
+  least 30% of the curve's range above (or below) both ends;
+- otherwise "goes up and down"; "flat" if the curve has no movement.
+
+### 2.4 Interaction screen: `_interaction_stability`, `ml_top_partner`, `ml_interaction_strength`
+
+This is a screen, not a test. It needs `shap`.
+
+1. **Top partner.** For moderator j, `shap.utils.approximate_interactions(j,
+   SHAP, Xt)` ranks the other moderators by how strongly j's SHAP values
+   follow them within bins of j. Xt holds ordinal codes for categoricals.
+   The first-ranked moderator is j's top partner. This is computed:
+   - (a) in the full 500-tree forest;
+   - (b) in R = 5 lighter forests of 100 trees. Each is refitted on the
+     training studies of fold 0 of `ml_study_folds(groups, 5, 1,
+     seed = random_state + 1000 + r)`, i.e. about 80% of the studies, with
+     its own SHAP values.
+2. **Stable partner.** The partner of j is the most frequent top partner
+   across the 5 subsamples (ties: alphabetical). It is stable if it comes
+   first in ≥ 0.8·R = 4 of the 5 subsamples (`ML_INTERACTION_MIN_REPEATS`).
+3. **Mutual.** In the full forest, j's top partner is k, and k's is j.
+4. **Size** (full forest only):
+   - Bin j into 5 quantile bins, or by level for categorical or few-valued j.
+   - Within each bin with at least 3 rows, centre j's SHAP values (weighted)
+     and fit them on k: a weighted straight line through the bin mean, or
+     weighted level means if k is categorical.
+   - The size is the weighted root-mean-square of the fitted values, in
+     effect-size units.
+   - The relative size is size / SD_pred, where SD_pred is the weighted SD of
+     Σ_p SHAP (the spread of the forest's predictions).
+   - **The 5% cutoff** (`ML_INTERACTION_MIN_SIZE = 0.05`) applies to this
+     relative size.
+5. **A pair (j, k) is highlighted only if all of these hold:**
+   - k is j's stable partner and j is k's;
+   - both are stable;
+   - the pair is mutual in the full forest;
+   - min(relative size of j given k, relative size of k given j) ≥ 0.05.
+
+Validation 29 measured how the rule behaves; see 4.1, part B.
+
+### 2.5 Post hoc flag (Steps 9, 12, 14)
+
+There is no stored flag. When Step 9 (subgroups), 12 (meta-regression) or 14
+(spline) runs, it calls `meta_forest_posthoc_html(moderators)`. That function
+reads `ANALYSIS_CONFIG['meta_forest_results']` of the same session. The
+**leads** are:
+- every moderator whose mean permutation importance is > 0 (any positive
+  value; no threshold on the SD);
+- both members of any highlighted interaction.
+
+If a tested moderator is a lead, a warning box says the test is post hoc and
+its p-values optimistic. It also names the interaction when both of its
+members are being tested. The flag is a display only:
+- p-values are **not** adjusted;
+- the note is not added to those steps' Methods text;
+- it disappears if Step 16 is not run in the session.
+
+---
+
+## 3. Step 16b: benchmark, what-if and nested CV
+
+### 3.1 Data and models: `ml_benchmark`
+
+**Rows.** Only *complete cases* on the selected moderators are used. Every
+model is fitted and scored on the same rows, the same folds, the same weights
+and the same baseline. A selected moderator that is constant on these rows is
+dropped and reported.
+
+If rows were dropped, a reference row reports XGBoost on **all** rows, with
+missing values handled natively by the trees. It uses its own folds on all
+rows and is scored on all rows and on the complete rows separately. It is not
+part of the head-to-head comparison.
+
+**Models:**
+
+| Key | Model | Specification |
+|---|---|---|
+| `null` | Weighted mean | The training-fold weighted mean (the baseline); R² = 0 by construction. |
+| `mv` | Multilevel meta-regression | See 3.2. Fixed effects: intercept + numeric moderators, standardised on the training rows with the w-weighted mean and SD (SD 0 → 1) + one indicator per non-reference level. Reference level: the largest total training weight (ties: alphabetical). Linear terms only; no interactions. REML; random effects for studies (τ²) and effect sizes within studies (σ²); σ² is fixed at 0 when no study has more than one row. |
+| `forest` | Meta-forest | As in 2.1: 500 trees, cluster bootstrap, seed 42. The pipeline is refitted per fold (imputers too). |
+| `xgb` | XGBoost, fixed settings | `objective='reg:squarederror'`, `enable_categorical=True`, `n_estimators=300`, `learning_rate=0.05`, `max_depth=3`, `min_child_weight=3`, `subsample=0.8`, `colsample_bytree=0.8`, `reg_lambda=1`, `tree_method='hist'`, `max_cat_to_onehot=1` (always partition splits on unordered level sets), `n_jobs=1`, `random_state=42`. Categoricals are pandas `Categorical`, with the level list fixed from all compared rows so every fold codes the levels the same way; missing values are NaN. Weights are rescaled to mean 1 (w/mean(w)), so `min_child_weight` ≈ that many rows of average precision. |
+| `xgb_tuned` | XGBoost, nested CV (opt-in) | See 3.4. |
+
+There is also a diagnostic: XGBoost's `pred_contribs` SHAP values from a fit
+on all compared rows. It reports the weighted mean |SHAP| per moderator and
+an additivity check (single precision, about 1e-6).
+
+### 3.2 Fold safety of the meta-regression: `ml_mv_design`, `ml_mv_fit_predict`, `ml_study_blocks`
+
+- **Sampling covariances.** `ml_study_blocks` takes each study's block of
+  the Step 6 variance–covariance matrix and slices it by row identity, so
+  shared-control covariances are kept. Folds never split a study, so each
+  training fold receives whole blocks. If no matrix is stored, or the rows
+  cannot be matched, the block is diagonal(*v*).
+- **Unseen level.** A test row whose level is absent from the training rows
+  gets, in each indicator column L, the training weight share of L:
+  W_L / Σ W. In effect it is predicted at the weight-averaged level. Such
+  rows are counted and logged.
+- **Constant or collinear columns.** Columns are added one at a time. A
+  column that does not raise the matrix rank (`numpy.linalg.matrix_rank`) is
+  dropped from that fold's model and logged. This covers levels missing from
+  training, constant moderators and aliased terms.
+- **A block that is not positive semi-definite** (or cannot be evaluated) is
+  refitted with the diagonal of *V* (`V_fallback_blocks`).
+- **Optimizer starts.** The full-data τ² and σ² are the first start; (0.1,
+  0.1) and (0.01, 0.01) are alternatives. The fold estimates are still
+  fold-specific: only the starting point uses the full data.
+- **Non-convergence.** The estimates are used anyway and the event is
+  logged. It does not trigger the fallback.
+- **Fallback.** Any exception, or a non-finite prediction, sends the fold's
+  test rows to the training-fold weighted mean (= the baseline). The status
+  is logged as `failed`. The benchmark never stops because of the
+  meta-regression. The dashboard counts failed folds, unseen-level rows and
+  dropped terms.
+
+### 3.3 Leakage check
+
+Only when the data have a study column. The meta-forest and the fixed
+XGBoost are re-scored with row-wise folds (1.3), using the same seed, repeats
+and weights. The baseline is the training-fold mean of those folds.
+
+The gap is R²_row-wise − R²_by-study. A gap > 0.05 (`BENCH_LEAK_GAP`) is
+described as "random splits would overstate". This is descriptive and does
+not change any verdict. The forest keeps its cluster bootstrap inside the
+row-wise folds.
+
+### 3.4 Nested tuning: `ml_xgb_tune`
+
+Opt-in (a checkbox, off by default). It needs `xgboost` and m ≥ 20 studies
+(`ML_MIN_STUDIES_TUNE`). With fewer studies the box is disabled in the
+interface, and the engine skips tuning with a note.
+
+- **Grid** (`ML_XGB_GRID`, 12 combinations): max_depth ∈ {2, 3, 4} ×
+  learning_rate ∈ {0.03, 0.1} × min_child_weight ∈ {10, 3}. The other
+  settings are the fixed ones. The list is ordered from most to least
+  regularised, and `argmin` takes the first minimum, so exact ties go to the
+  simpler model. The meta-forest is not tuned.
+- **Inner loop.** Within each outer training set:
+  `ml_study_folds(groups_train, 3, 1, seed + 1)`, i.e. grouped 3-fold CV.
+  Each combination's score is the weighted MSE of its pooled inner
+  out-of-fold predictions: Σ w(y − ŷ)² / Σ w, with the same random-effects
+  weights. The minimum wins. The model is then refitted on the whole outer
+  training set and predicts the outer test fold.
+- **Reported:**
+  - the choice in every outer fold;
+  - counts per value of each setting;
+  - the most frequent combination, its count and the number of distinct
+    combinations;
+  - the "final" settings, tuned the same way on all compared rows (used only
+    in the What-if tab);
+  - ΔR² = R²_tuned − R²_fixed per repeat: mean, minimum, maximum and the
+    number of repeats with ΔR² > 0.
+- **Tuning verdict.** "Improved" if mean ΔR² ≥ 0.02 and ΔR² > 0 in at least
+  80% of the repeats. "Made worse" if mean ΔR² ≤ −0.02. Otherwise "did not
+  clearly improve". A note is added when the chosen depth lies at the edge
+  of a grid axis with more than 2 values.
+- **Cost:** R·5·(1 + 12·3) + 12·3 extra XGBoost fits. The interface's
+  run-time estimate times one fit on all rows and shows a 0.75× to 2× range.
+
+### 3.5 Verdict and guardrails
+
+**Benchmark verdict** (`bench_verdict`). Here R̄²(m) is the mean over
+repeats. *best* excludes `null`; *best tree* is the best of `forest`, `xgb`
+and `xgb_tuned`.
+
+1. If R̄²(best) ≤ 0 (or NaN): "no model predicted the held-out studies
+   better than the weighted mean".
+2. Else, if *best* is the best tree, its mean ΔR² against `mv` is ≥ 0.02
+   (`BENCH_MIN_GAIN`), and ΔR² > 0 in at least 0.8·R repeats
+   (`BENCH_MIN_SHARE`): "trees predict better", a lead for non-linearity or
+   interactions.
+3. Else, if R̄²(mv) ≥ R̄²(best tree) − 0.02: "the linear meta-regression
+   predicts as well".
+4. Else: "ahead on average but not consistently".
+
+Without tree models, only the linear-versus-mean statement is made. The
+repeat counts are not a significance test (see 6.3).
+
+**Study-count guardrails** (`ml_study_check`, counted on complete rows):
+
+| Studies | Behaviour |
+|---|---|
+| < 10 | No fit; an error message |
+| 10–19 | Results are very uncertain; no tuning |
+| 20–29 | Warning that results are uncertain |
+| ≥ 30 | No warning |
+
+Other warnings: moderators constant within studies, rows dropped for missing
+moderators, and the meta-regression fold log.
+
+### 3.6 What-if predictions
+
+**Data.** The same complete rows and weights as the benchmark (with the
+benchmark's τ²_tot). The starting scenario is the median of each numeric
+moderator and the most frequent level of each categorical one (ties:
+alphabetical). The user can choose `mv`, `forest`, `xgb` or `xgb_tuned`;
+the default is the best by mean R².
+
+**Point prediction.** The model is fitted on all compared studies (forest:
+500 trees).
+
+**Confidence interval** (`ml_cluster_bootstrap_ci`; Field & Welsh 2007):
+- B ∈ {100, 200, 500}, with RNG `default_rng(seed + 7919)`.
+- Each resample draws m studies with replacement. A study drawn twice
+  becomes two clusters: two bootstrap groups for the forest, two blocks for
+  `mv`.
+- The model is refitted on each resample:
+  - forest: 100 trees (`ML_WHATIF_BOOT_TREES`);
+  - XGBoost: seed + b;
+  - `xgb_tuned`: the fixed "final" settings, **not re-tuned**.
+- Each refit predicts the scenario. The CI is the α/2 and 1 − α/2 quantiles
+  (`numpy.nanquantile`, linear interpolation) of these predictions.
+- A resample that fails, or gives a non-finite prediction, is skipped and
+  counted. The card shows the count.
+
+**Prediction interval** (`ml_cv_plus_interval`; CV+ of Barber et al. 2021,
+grouped as in Dunn et al. 2023):
+1. One 5-fold study split (`ml_study_folds(groups, 5, 1, 42)`). For each
+   fold k, a model μ̂₋ₖ is fitted without fold k's studies. Each held-out row
+   i gets the absolute residual R_i = |y_i − μ̂₋ₖ₍ᵢ₎(x_i)|. The residuals are
+   not studentised and not scaled by v_i.
+2. For a new point x, each training row i contributes μ̂₋ₖ₍ᵢ₎(x) − R_i and
+   μ̂₋ₖ₍ᵢ₎(x) + R_i.
+3. **Per-study weighting.** Row i gets weight u_i = 1/n_{j(i)}, where n_j is
+   the number of rows of study j, so every study has total weight 1. Studies
+   are the exchangeable units.
+4. Let q = (1 − α)(1 + 1/m). Then:
+   - upper bound = weighted quantile at q of {μ̂₋ₖ₍ᵢ₎(x) + R_i};
+   - lower bound = weighted quantile at 1 − q of {μ̂₋ₖ₍ᵢ₎(x) − R_i}.
+
+   The weighted quantile is the smallest value whose cumulative weight share
+   reaches the level; there is no interpolation.
+5. If q > 1 (m < 1/α − 1, i.e. fewer than 19 studies at α = 0.05), q is
+   capped at 1 (the extreme values) and the card warns that nominal coverage
+   cannot be reached.
+
+The target is the *observed* effect size of one new study. Its sampling error
+is included through the residuals, at the typical *v* of the training rows.
+The interval does not depend on the new study's own *v*.
+
+**Extrapolation checks** (`ml_extrapolation`):
+- (a) **Range:** any numeric value outside [min, max] of the compared rows,
+  or any level not in the data, is flagged.
+- (b) **Gower distance** from the scenario s to each row i, over the P
+  moderators:
+  d(s, i) = (1/P) Σ_p δ_p.
+  - Numeric moderator: δ_p = |x_ip − s_p| / (max_p − min_p), with the
+    range 1 if it is 0.
+  - Categorical moderator: δ_p = 1[x_ip ≠ s_p].
+  - A study is *near* if its closest row has d ≤ 0.10 (`ML_NEAR_GOWER`).
+  - Fewer than 3 near studies (`ML_NEAR_MIN_STUDIES`) flags the scenario as
+    *sparse*.
+  - The card lists the near and the nearest studies.
+  - The 0.10 cutoff is a convention; it was not calibrated (see 6.6).
+
+**Back-transformation** (`_bm_back`, the same table as Steps 7 and 9). Each
+number is transformed: the point prediction and every interval endpoint.
+
+| Effect size | Transform | Shown as |
+|---|---|---|
+| lnRR, log OR, log RR, lnCVR | exp | Ratio and % change: 100(e^x − 1) |
+| Logit proportion | 1/(1 + e^(−x)) | % |
+| Fisher's z | tanh | r |
+| Others (SMD, MD, raw) | none | analysis scale only |
+
+The intervals stay valid because the maps are monotone. The back-transformed
+point is a median-type value, not a mean: no smearing or bias correction is
+applied.
+
+---
+
+## 4. Validation 29 and unit tests
+
+### 4.1 Validation 29 (simulation; cell before the validation summary)
+
+**Common data-generating process** (`_v29_data`):
+- m = 40 studies. Each has k_j ~ Uniform{1,…,6} effect sizes.
+- y_ij = μ(x_ij) + u_j + e_ij + ε_ij, with:
+  - u_j ~ N(0, τ²), τ = 0.1, except τ = 0.3 in part D;
+  - e_ij ~ N(0, 0.05²);
+  - ε_ij ~ N(0, v_ij), v_ij ~ U(0.005, 0.03).
+- Moderators:
+  - `dose` ~ U(0, 10), row-level;
+  - `ph` ~ U(4, 9), study-level;
+  - `site` ∈ {clay, loam, sand}, study-level and uniform;
+  - `noise` ~ N(0, 1), row-level;
+  - `site_code` ~ U(0, 1), study-level, used only in D.
+- 20 replicates per scenario (`V29_N_REP`), seeded by scenario and replicate.
+- Run time about 3.4 min; time budget 15 min (`V29_MAX_MINUTES`).
+- A check with fewer than 5 completed replicates becomes INFO, not graded.
+- Any engine error is a FAIL.
+
+**The 16 graded checks** (rates over 20 replicates):
+
+| # | Part | Truth μ(x) | Model | Measure | Pass if | Result |
+|---|---|---|---|---|---|---|
+| 1 | A | 0.4·1[dose > 5] | Step 16 forest (500 trees, Step 16's own `_explain`) on dose, noise, ph, site | dose has the largest weighted mean \|SHAP\| | rate ≥ 0.8 | 1.00 |
+| 2 | A | same | same | Best single split of SHAP(dose) on dose (largest between-group sum-of-squares gain, ≥ 5 rows per side) within 5 ± 1 | rate ≥ 0.8 | 1.00 (mean 5.02) |
+| 3 | A | same | same | ALE: middle of the interval with the largest increase within 5 ± 1 | rate ≥ 0.8 | 1.00 (5.02) |
+| 4 | A | same | same | PDP: same rule on the PDP grid | rate ≥ 0.8 | 1.00 (5.00) |
+| 5 | B | 0.05·dose + 0.3·1[ph > 6.5] + 0.4·1[dose > 5]·1[ph > 6.5] | same | dose × ph highlighted | rate ≥ 0.7 | 1.00 |
+| 6 | B | 0.05·dose + 0.3·1[ph > 6.5] (additive) | same | Highlighted pairs / all 6 possible pairs, pooled | ≤ 0.05 | 0.033 |
+| 7–9 | C | 0.04·dose + 0.15·1[site = sand] | `mv`, `forest` (200 trees), `xgb`; moderators dose, site | Mean coverage of the 95% grouped CV+ PI over 400 new studies per replicate (one effect size each, with their own u, e and ε) | ≥ 0.92 | 0.965, 0.973, 0.977 |
+| 10–12 | C | 0.35·1[dose > 5] + 0.15·1[site = sand] | same | same | ≥ 0.92 | 0.973, 0.975, 0.978 |
+| 13 | D | none (μ = 0), τ = 0.3 | — | `ml_study_folds` (5 folds × 3 repeats): no study on both sides, and each row held out once per repeat | rate = 1 | 1.00 |
+| 14 | D | same | — | Row-wise folds split at least one study | rate = 1 | 1.00 |
+| 15 | D | same | Forest (200 trees) on site_code, noise | Mean study-grouped CV R² | ≤ 0.05 | −0.228 |
+| 16 | D | same | same | Mean (row-wise R² − grouped R²) | ≥ 0.10 | +0.609 (row-wise 0.381) |
+
+Part C uses τ²_tot = 0.0125 (= 0.1² + 0.05²) for the weights.
+
+**The 4 INFO rows:**
+- ALE and PDP step size: max − min of the curve, 0.51 and 0.50, against a
+  true 0.4. The range also picks up wiggles the trees fit to noise.
+- Power for a weaker interaction (0.25 instead of 0.4): 0.90.
+- Share of additive datasets with any highlighted pair: 0.20.
+
+**Criteria to note.** Check 6 (per pair, graded) and the per-dataset INFO row
+were defined *after* a pilot showed that the per-dataset false-lead rate is
+10–20%, not near zero. The rule's 5% cutoff was not changed, because raising it costs a
+lot of power. In 30-replicate pilots:
+
+| Cutoff | Additive datasets with a false lead | Weak interaction (0.25) found |
+|---|---|---|
+| 0.05 | 3–17% | 83–97% |
+| 0.09 | 0–3% | 37–40% |
+
+The coverage criterion (≥ 0.92) is one-sided. Over-coverage (about 0.97) is
+reported but not graded.
+
+### 4.2 Unit tests (Validation 11, pytest)
+
+The filter `-k "ml_ and not spline"` selects 19 tests, but 3 of them are
+REML/ML *estimator* tests whose names contain "ml_"
+(`test_reml_estimator_zero_heterogeneity`,
+`test_reml_estimator_positive_heterogeneity`, `test_ml_underestimates_reml`).
+The machine-learning tests number **16**:
+
+1. `round_sig_keeps_special_values`: 4-digit rounding is exact; 0 and NaN are
+   kept; 1e-14 relative noise is removed.
+2. `study_folds_hold_out_whole_studies`: 23 unequal studies, 5 × 3 folds.
+   Each row is tested once per repeat; no study is shared between sides;
+   fold sizes are within the largest study size; seeded; repeats differ;
+   row-wise folds split studies; fewer than 2 studies raises an error.
+3. `prepare_does_not_depend_on_row_or_moderator_order`: shuffled rows and
+   moderator order give identical output; missing or zero-variance rows are
+   dropped; ungrouped data work; the τ² of the weights is rounded to 4
+   digits.
+4. `study_check_and_study_level_moderators`: the 9/10/19/20/29/30-study
+   boundaries; a study-level moderator is detected with a missing value
+   treated as a value.
+5. `oof_metrics_reference_points`: a perfect prediction gives R² = 1; the
+   baseline gives 0; the baseline is the training-fold mean; a prediction
+   halfway to the truth gives R² = 0.75; MAE formula.
+6. `forest_shap_adds_up_to_the_forest_prediction`: SHAP + base equals the
+   forest mean within 1e-10; an always-active moderator ranks above a
+   conditional one; the top partner of the conditional moderator is its
+   modulator.
+7. `ale_and_pdp_recover_known_functions`: ALE slope 2 for f = 2a; ALE
+   centring; categorical PDP level differences; no ALE for a constant
+   moderator; direction with a missing value.
+8. `interaction_strength_sees_only_real_modulation`: additive SHAP < 0.01;
+   modulated > 0.05 and > 20× the additive value; a categorical modulator is
+   detected.
+9. `mv_design_handles_unseen_levels_and_aliased_columns`: a constant column
+   is dropped; an unseen level gets the training weight share (0.5).
+10. `mv_fit_predict_falls_back_and_logs_instead_of_raising`: a normal fold
+    is ok; an unidentifiable fold (2 rows, 4 coefficients) returns the
+    training weighted mean and logs `failed`.
+11. `xgb_treats_levels_as_unordered`: relabelling levels so their
+    alphabetical order changes gives the same predictions (1e-6).
+12. `benchmark_compares_models_on_the_same_complete_rows`: counts of
+    dropped rows and lost studies; every model's out-of-fold matrix has the
+    shape (R, n_complete); baseline R² = 0; the all-rows XGB reference and
+    its SHAP additivity; no reference row when nothing is dropped; fewer than
+    10 studies blocks.
+13. `weighted_quantile_and_whatif_defaults`: quantile definition; defaults
+    are the median and the mode.
+14. `extrapolation_flags_range_and_sparse_combinations`: in-range dense,
+    out-of-range and sparse-combination scenarios.
+15. `whatif_intervals_cover_new_studies_and_repeat_exactly`: `mv` CV+
+    covers 300 new studies at between 0.88 and 1; repeated calls are
+    identical; PI ⊃ CI.
+16. `xgb_tune_holds_out_whole_studies_and_is_opt_in`: a spy on every inner
+    fit (12 settings × 3 folds) confirms no study is on both sides; the same
+    choice every run; the choice is the argmin of the scores; no tuning by
+    default; skipped with a note below 20 studies.
+
+Steps 16 and 16b also have end-to-end checks (UI driver scripts) outside the
+notebook, and Validation 12 compares Step 16 with R `metaforest` (INFO).
+
+---
+
+## 5. Reproducibility and dependencies
+
+**Determinism:**
+- Fixed seeds: 42, and derived seeds as listed in 1.3 and 3.6.
+- Rounded inputs and canonical row order (1.1).
+- XGBoost runs with `n_jobs=1`.
+- Results were checked to be bit-identical: Step 16 before and after the
+  engine refactor and after a project round trip; the Step 16b tree models
+  after a round trip. The `mv` scores differ at about 1e-9 after a round
+  trip (optimizer tolerance).
+
+**Project file (.json).** Full result objects (`meta_forest_results`,
+`ml_benchmark_results`) are **not** stored; they are in the skip list. The
+project stores the options needed to re-run, and restoring re-runs the step:
+
+| Step | Options stored | Key results stored (for checking after re-run) |
+|---|---|---|
+| 16 | moderators, `n_estimators`, `random_state` | OOB R², CV R², top 5 importances, top 5 mean \|SHAP\|, highlighted pairs |
+| 16b | moderators, `n_repeats`, `seed`, `tune` | mean R² and range per model, best, rows and studies, leakage R², all-rows XGB R², final tuned settings, tuned − fixed ΔR² |
+
+What-if scenarios are not stored. They appear in the Results text, the
+Detailed Statistics and the Excel report of that session. The saved `seed` is
+recorded, but the benchmark always runs with seed 42. A restore that asks for
+tuning in a session where it is unavailable stops with a note.
+
+**Optional packages:**
+
+| Missing | Effect |
+|---|---|
+| `shap` | Step 16: no SHAP, directions or interaction screen; ALE and PDP/ICE remain. Step 16b is unaffected (XGB SHAP uses XGBoost's own `pred_contribs`). |
+| `xgboost` | Step 16b: no `xgb` or `xgb_tuned`, no all-rows reference, no XGB SHAP; the leakage check covers the forest only; the tuning checkbox is disabled. Validation 29 drops the XGB coverage rows (INFO). |
+| `scikit-learn` | Step 16 refuses to run. Step 16b's forest needs it too (always present in Colab; not guarded separately in the benchmark). |
+
+---
+
+## 6. Known shortcuts, edge cases and open questions
+
+### 6.1 Weights and heterogeneity
+1. **Shared-control covariances** are ignored by the trees, the scores and
+   the CV+ interval (diagonal *v* only). They are used only in `mv`. With
+   strongly correlated effect sizes, the tree models count dependent rows as
+   if independent within a study.
+2. **τ² comes from all data.** τ²_tot (Step 7) is estimated on all rows,
+   including held-out studies. This is a mild information leak into the
+   weights only. A fold-specific τ² would be cleaner and costs one REML fit
+   per fold.
+3. **Rows may differ from Step 7.** Step 7 may have been fitted on different
+   rows than the benchmark (complete cases). The DerSimonian–Laird fallback
+   ignores the three-level structure.
+4. **Extreme weights.** Weights are only clipped below (1e-8), never capped.
+   A few very precise effect sizes can dominate splits and R². XGBoost's
+   mean-1 rescaling keeps `min_child_weight` interpretable but does not
+   limit the dominance. A cap or a diagnostic (for example the largest
+   weight share) is worth adding.
+
+### 6.2 Meta-forest
+5. **Ordinal coding.** Nominal levels are coded in alphabetical order, so the
+   forest can only split them as ordered (XGBoost splits on sets). With many
+   levels this restricts the forest and can make importance depend on level
+   names. Options: one-hot encoding, or a target-ordered encoding fitted per
+   fold.
+6. **Not a random forest.** `max_features = 1.0` makes it bagged trees.
+   `min_samples_leaf = 3` counts rows, so a leaf can hold one study.
+   MetaForest (Van Lissa 2020) uses random-forest defaults. The effect on
+   bias and variance has not been studied here.
+7. **Imputation.** Missing moderators are median- or 'Missing'-imputed
+   inside the pipeline, with no missingness indicator for numeric moderators.
+   SHAP then attributes the imputed value. Step 16 uses all rows; Step 16b
+   uses complete cases, so the two can disagree.
+8. **Permutation importance** shuffles rows, not studies. For study-level
+   moderators, the shuffle creates combinations that never occur within a
+   study. A study-level permutation would match the estimand better.
+9. **Interaction screen.**
+   - `approximate_interactions` sees ordinal codes for categoricals.
+   - The size measure fits a *linear* modulation by numeric k within bins of
+     j, so non-monotone modulation is under-measured.
+   - Validation 29 shows a 10–20% per-dataset false-lead rate on additive
+     truths with study-level moderators (about 3% per pair).
+   - No multiplicity control is attempted; the screen is labelled a lead
+     generator.
+   - It needs at least 2 moderators and `shap`.
+10. **ALE for categorical moderators** is not implemented (PDP is shown
+    instead). PDP extrapolates when moderators are correlated.
+
+### 6.3 Benchmark
+11. **No uncertainty for R².** Repeats are resamplings of the same split
+    process, so "better in ≥ 80% of repeats" is a stability rule, not a
+    test. With few studies, R² differences of ±0.1 can be noise.
+    Possibilities: a study-level bootstrap of the out-of-fold losses, or
+    corrected repeated-CV variance estimators (for example Nadeau–Bengio).
+12. **Complete cases only.** The head-to-head uses complete cases. The
+    all-rows XGB row is a reference, not a fair comparison: its rows, folds
+    and baseline differ.
+13. **`mv` is linear only.** No splines or interactions are offered as a
+    middle ground between linear and trees.
+14. **Unseen levels in `mv`** are predicted at the weight-averaged level. The
+    trees handle them differently: the forest codes them −1, and XGBoost
+    treats them as NaN through the fixed level list (only when a level is
+    absent from all rows, which cannot happen in the benchmark).
+15. **Nested tuning.**
+    - The inner folds use the same seed in every outer fold.
+    - The grid is small, and on the test data the choices sit at its
+      regularised edge (depth 2, minimum child weight 10).
+    - The "final" all-rows tuning used in the What-if tab is optimistic, and
+      its selection uncertainty is not propagated (stated in the card).
+
+### 6.4 What-if
+16. **CV+ uses one K = 5 split, not jackknife+.** The finite-sample guarantee
+    of CV+ is 1 − 2α (worst case); empirically coverage is about 0.97 for
+    nominal 0.95. Residuals are absolute and not scaled by v_i, so the
+    interval has the same width for a new study with large or small sampling
+    variance. A normalised-residual (heteroscedastic) variant would adapt to
+    *v*.
+17. **Small numbers of studies.** Below 19 studies (α = 0.05) the PI is
+    capped at the extreme values, and nominal coverage is not reached (a
+    warning is shown).
+18. **Bootstrap CI.**
+    - Percentile intervals with B = 100–500.
+    - Forest refits use 100 trees, which adds Monte Carlo noise and widens
+      the CI slightly.
+    - Failed resamples are dropped, which could bias the CI if failures are
+      systematic (they are counted and shown).
+    - There is no bias correction (no BCa).
+19. **Gower threshold.** The 0.10 threshold and the minimum of 3 studies are
+    conventions. With many moderators an average distance of 0.10 is strict;
+    with one moderator it is loose. All moderators weigh the same, and a
+    categorical mismatch counts as a full unit.
+20. **Back-transformation** maps the analysis-scale prediction. For lnRR and
+    similar effect sizes, this is a median-type ratio, not a mean ratio.
+21. **Unseen scenario level.** If the API is called with a level not in the
+    data (the interface offers only observed levels), the three models
+    behave differently (see 14).
+
+### 6.5 Effect-size types and data shapes not specifically tested
+22. Every simulation uses continuous Gaussian effect sizes on an lnRR-like
+    scale. Not tested:
+    - binary outcomes (log OR or RR with small cells, where *v* is
+      correlated with *y*);
+    - correlations (Fisher's z, where *v* depends only on n);
+    - proportions near 0 or 1;
+    - heavy-tailed or skewed true effects.
+23. **Data shapes:**
+    - All-categorical moderators run, with PDP only and no ALE; the
+      interaction size uses level means. This is covered by unit tests, not
+      by simulation.
+    - A single moderator: no interaction screen.
+    - Ungrouped data: each row is a study, and the leakage check is skipped.
+    - Very unbalanced clusters (one study with most rows): the greedy fold
+      balance cannot help, and in-tree dominance (item 6) applies.
+    - Tiny clusters: many single-row studies make τ² and σ² weakly
+      separated in `mv`.
+24. **Validation 29 covers one design.** It uses 40 studies, a fairly strong
+    signal (0.4 against τ = 0.1), no missing values, no shared controls and
+    normal random effects. Settings with 15–20 studies, weak signals and
+    missing moderators would test the guardrails more directly.
+
+### 6.6 Suggested improvements, roughly in order of value
+1. Add an uncertainty statement for R² and ΔR²: a study-level bootstrap of
+   the out-of-fold losses.
+2. Use one-hot or fold-fitted target encoding in the forest instead of
+   alphabetical ordinal codes.
+3. Use a fold-specific τ² for the weights.
+4. Use a variance-adaptive (normalised) CV+ interval, or one that adds the
+   new study's *v* explicitly.
+5. Use study-level permutation importance.
+6. Calibrate the Gower threshold by simulation, or report the distance
+   itself as a continuous measure.
+7. Extend Validation 29 to 15–20 studies, binary effect sizes, missing
+   moderators and shared controls.
+
+---
+
+### References (as cited in the notebook)
+
+Apley & Zhu (2020) JRSS-B 82:1059 · Barber, Candès, Ramdas & Tibshirani
+(2021) Ann. Stat. 49:486 · Chen & Guestrin (2016) KDD 785 · Dunn, Wasserman
+& Ramdas (2023) JASA 118:2491 · Field & Welsh (2007) JRSS-B 69:369 · Friedman
+(2001) Ann. Stat. 29:1189 · Goldstein et al. (2015) JCGS 24:44 · Lundberg &
+Lee (2017) NeurIPS 30 · Lundberg et al. (2020) Nat. Mach. Intell. 2:56 ·
+Pedregosa et al. (2011) JMLR 12:2825 · Roberts et al. (2017) Ecography
+40:913 · Van den Noortgate et al. (2013) Behav. Res. Methods 45:576 · Van
+Lissa (2020) in *Small sample size solutions*, 186–202. Full entries are in
+README §5.
