@@ -5,6 +5,10 @@ All notable changes to CoMeta will be documented in this file.
 ## [1.1.0] - unreleased
 
 ### Added
+- Steps 16 and 16b: the largest share of the total weight held by a single
+  study, in the Detailed Statistics, with a dashboard caution above 25%.
+- Cell 1b: `ml_forest_design`, `ml_level_order`, `ml_study_weight_share`,
+  `ml_forest_leads` and `ml_cv_plus_floor`.
 - Cell 1b: shared helpers for predictive models (`ml_prepare`, `ml_weights`,
   `ml_study_folds`, `ml_cross_validate`, `ml_oof_metrics`, `ml_study_check`,
   `ml_study_level_moderators`): canonical rows, random-effects weights,
@@ -26,10 +30,10 @@ All notable changes to CoMeta will be documented in this file.
   a pair is reported only when it is mutual, first in at least 4 of 5
   subsamples from both sides, and moves the predictions by at least 5% of
   their spread. In simulations (Validation 29) it found a true two-way
-  interaction every time and a weaker one in 9 of 10 datasets; on an
-  additive truth it highlighted about 3% of all possible pairs (1 to 2
-  datasets in 10 showed one false lead), so highlighted pairs are leads to
-  test.
+  interaction every time and a weaker one in most datasets; on an additive
+  truth it highlighted about 3% of all possible pairs (3 to 20 datasets in
+  100 showed at least one false lead, depending on the design and the seed),
+  so highlighted pairs are leads to test.
 - Step 16: Results text (cross-validated R², leads, directions,
   interactions), with a caution when the forest predicts no better than the
   mean; an Excel report (Detailed Statistics, *Permutation Importance*,
@@ -112,6 +116,39 @@ All notable changes to CoMeta will be documented in this file.
   same choice every run, off by default, skipped below 20 studies).
 
 ### Changed
+- **Step 16 and 16b meta-forest: one-hot coded categorical moderators and
+  √p columns per split.** Categorical moderators were coded as integers in
+  alphabetical order, so the trees split them as if ordered and the result
+  could depend on what the levels were called. They are now one-hot coded
+  (one column per level, unseen levels as all zeros), and the SHAP values of
+  a moderator's level columns are summed back to one value per moderator.
+  Renaming the levels leaves the forest unchanged (a unit test checks this).
+  Each split now tries √p of the p columns, as in a random forest, instead of
+  all of them (which made it bagged trees). Both change the meta-forest's
+  numbers in Steps 16 and 16b compared with 1.0.1 and earlier 1.1.0 builds.
+- **Step 16 leads.** A moderator is flagged for a post hoc test (the
+  dashboard's "What to do next", the Results text and the post hoc note of
+  Steps 9, 12 and 14) only when the forest's cross-validated R² > 0 AND its
+  permutation importance is positive in at least 4 of the 5 held-out folds
+  (or it is part of a highlighted interaction). Before, any positive mean
+  importance was enough. The Detailed Statistics list the number of positive
+  folds per moderator and the leads. When the cross-validated R² ≤ 0, a
+  caution is shown above every figure of the Explain tab (SHAP, ALE, partial
+  dependence) and in each caption.
+- **Step 16b verdict.** The verdict now compares the meta-regression with one
+  tree model named before the run (new *Primary tree model* option: the
+  meta-forest by default, or boosted trees; saved in the project file). The
+  other tree models are reported as secondary comparisons. Before, the best
+  of up to three tree models was compared with the meta-regression, which
+  favoured the trees by selection.
+- **Step 16b What-if.** The bootstrap confidence interval is labelled
+  approximate (it reflects refitting variability, not the smoothing bias of
+  the trees). The card, the Detailed Statistics and the Methods text state
+  the worst-case coverage of K-fold CV+ for the actual number of studies
+  (Barber et al. 2021: about 75% for a 95% interval with 40 studies and 5
+  folds; the 1 − 2α bound is for jackknife+), next to the near-nominal
+  coverage seen in simulation, and say that choosing the highest-R² model by
+  default is not reflected in the intervals.
 - Step 16 gives the same numbers for the same data in every session. Before,
   the importance scores and the out-of-bag R² moved in the 2nd–3rd digit
   after a project file was restored, or when the rows or the ticked

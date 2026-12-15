@@ -594,17 +594,27 @@ the bubble plot (can be switched off); for lnRR the y-axis can be labelled in
 percent change.
 
 **Step 16 – Exploratory Meta-Forest.** A random forest that ranks many
-moderators by their importance, with cross-validation by study. Use it to
+moderators by their importance, with cross-validation by study. Each split
+tries √p of the p columns, and categorical moderators are one-hot coded (one
+column per level), so the forest does not treat levels as ordered and does
+not depend on what the levels are called. Use it to
 explore which moderators may matter, then test them with Steps 9 or 12. It is
 not a confirmatory test. The **Results** dashboard shows each moderator's
 permutation importance on held-out studies. Each moderator is marked
 *consistent*, *unstable* or *none* by how it varies across folds. The dashboard
 also gives the out-of-bag R² with a reading guide and the step where each
-promising moderator should be tested. **🔢 Detailed Statistics** lists the data,
+lead should be tested. A moderator is a **lead** only when both hold: the
+forest predicts held-out studies better than their mean (cross-validated
+R² > 0), and the moderator helps predictions in at least 4 of the 5 held-out
+folds (members of a highlighted interaction also count, when R² > 0). With
+no moderator effect, this rule flagged a lead in few simulated datasets
+(Validation 29, part E). **🔢 Detailed Statistics** lists the data,
 the forest settings, the weights (τ² and its source), the out-of-bag R², the
 cross-validated R², RMSE and MAE (each effect size predicted by a forest
-fitted without its study), and each importance score with its SD across
-folds. It also names the moderators that never vary within a study (their
+fitted without its study), each importance score with its SD across folds
+and the number of folds where it is positive, the leads, and the largest
+share of the total weight held by a single study (the dashboard adds a
+caution above 25%). It also names the moderators that never vary within a study (their
 sample size is the number of studies) and warns below 30 studies; below 10
 studies the forest is not fitted. The same data give the same numbers in
 every session, also after restoring a project file.
@@ -636,11 +646,14 @@ each refitted without one fifth of the studies. A pair is reported only when
 each is the other's strongest partner, in at least 4 of the 5 subsamples
 from both sides, and the interaction moves predictions by at least 5% of
 their spread. When the forest predicts held-out studies no better than their
-mean (R² ≤ 0), the card and the text say that these patterns may be noise.
-In simulations (Validation 29) the screen found a true two-way interaction
-in every dataset and a weaker one in 9 of 10. With additive effects it
-highlighted about 3% of all possible pairs, so 1 to 2 datasets in 10 showed
-one false lead: test a highlighted pair before reporting it.
+mean (cross-validated R² ≤ 0), the dashboard card, a note above every
+figure of the Explain tab (SHAP, ALE, partial dependence), each caption and
+the text say that these patterns may be noise. In simulations (Validation
+29) the screen found a true two-way interaction in every dataset and a
+weaker one in most. With additive effects it highlighted about 3% of all
+possible pairs; the share of datasets with at least one false lead was 3 to
+20 in 100, depending on the design and the seed. Test a highlighted pair
+before reporting it.
 The SHAP figures need the `shap` package; without it, ALE and partial
 dependence are still shown. The **Detailed Statistics** list every SHAP
 summary and the interaction screen, and an Excel report (*Permutation
@@ -673,8 +686,9 @@ known (see [Statistical methods](#5-statistical-methods)).
 
 **Step 16b – Predictive Benchmark.** Which model predicts the effect size of a
 *new study* best? Tick the moderators (those of Step 16 are ticked for you)
-and choose 5 or 10 repeats. Four models (five with tuning) are fitted without
-some studies and scored on them:
+choose 5 or 10 repeats, and name the **primary tree model** (the meta-forest
+by default, or boosted trees) before running. Four models (five with tuning)
+are fitted without some studies and scored on them:
 - the **weighted mean** of the training studies (the reference, R² = 0);
 - the **multilevel meta-regression** with linear terms (REML, τ² and σ²,
   sampling covariances of Step 6 kept);
@@ -713,15 +727,19 @@ studies helps.
 The **Results** dashboard gives:
 - the scores of each model: R² (mean and range over repeats), RMSE, MAE, and
   how often it beats the meta-regression;
-- a plain-words verdict: no model beats the mean, the linear model is
-  enough, or the trees are consistently better (by at least 0.02 in R², in at
+- a plain-words verdict that compares the meta-regression with the primary
+  tree model only: neither beats the mean, the linear model is enough, or the
+  primary tree model is consistently better (by at least 0.02 in R², in at
   least 4 of 5 repeats), which points to non-linear effects or interactions
-  to look at in Step 16's Explain tab;
+  to look at in Step 16's Explain tab. The other tree models are reported as
+  secondary comparisons. Naming one tree model in advance avoids favouring
+  the trees by picking the best of three after seeing the scores;
 - a **leakage check**: the tree models scored again with random splits of
   effect sizes, which put effect sizes of one study on both sides and
   overstate the prediction of new studies;
-- notes: the study-count warnings, the moderators that never vary within a
-  study, and the folds where the meta-regression needed help;
+- notes: the study-count warnings, a caution when one study holds more than
+  25% of the total weight, the moderators that never vary within a study,
+  and the folds where the meta-regression needed help;
 - the moderators the boosted trees use (mean |SHAP|, from XGBoost's own
   exact tree SHAP values).
 
@@ -740,18 +758,26 @@ effect sizes with 5 repeats; a progress bar shows each fit.
 The **🔮 What-if** tab predicts the effect size of a study with moderator
 values you choose. Every moderator starts at a typical value (the median, or
 the most frequent level), so you only change the ones you care about. The
-model defaults to the best one in the benchmark; you can switch to the
-meta-forest, boosted trees (fixed or tuned) or the meta-regression to compare. If the chosen
+model defaults to the one with the highest R² in the benchmark; you can
+switch to the meta-forest, boosted trees (fixed or tuned) or the
+meta-regression to compare. Choosing the model by its score is not reflected
+in the intervals (the card says so). If the chosen
 model's cross-validated R² is ≤ 0, a caution says its scenario predictions
 are no better than the overall mean. Each prediction comes with:
-- a **confidence interval** from a cluster bootstrap (the model refitted on
-  100, 200 or 500 resamples of whole studies; meta-forests with 100 trees
-  each): how sure the model is about its average for such a study;
+- an approximate **confidence interval** from a cluster bootstrap (the model
+  refitted on 100, 200 or 500 resamples of whole studies; meta-forests with
+  100 trees each): how much the model's average for such a study changes
+  when it is refitted. It does not correct for the smoothing bias of trees,
+  which pull predictions at extreme values toward the middle;
 - a **prediction interval** from grouped CV+ (Barber et al. 2021): where the
   effect size of one new study like this should fall, with its own deviation
   and sampling error. Whole studies are held out and each study counts once
-  (Dunn et al. 2023). In simulations its 95% interval covered 96–97% of new
-  studies;
+  (Dunn et al. 2023). Its guaranteed worst-case coverage is lower than the
+  nominal level: for K-fold CV+, 1 − 2α − min{2(1 − 1/K)/(m/K + 1),
+  (1 − K/m)/(K + 1)} with m studies, about 75% for a 95% interval with 40
+  studies and 5 folds (Barber et al. 2021). In simulations its 95% interval
+  covered about 97% of new studies. The Detailed Statistics give the floor
+  for your number of studies;
 - two **extrapolation checks**: (a) a value outside a moderator's observed
   range, and (b) a sparse combination: fewer than 3 studies within a Gower
   distance of 0.10 over all moderators, even when each value is in range.
@@ -1151,7 +1177,12 @@ there. With 15 studies, coverage was slightly below nominal.
 weights 1/(vᵢ + τ²), with τ² the total heterogeneity of the overall model
 (τ² + σ² for a three-level model).
 - *Meta-forest*: a random forest whose trees are grown on bootstrap samples
-  of whole studies (Van Lissa, 2020; scikit-learn, Pedregosa et al., 2011).
+  of whole studies (Van Lissa, 2020; scikit-learn, Pedregosa et al., 2011),
+  with √p columns tried per split and one-hot coded categorical moderators
+  (SHAP values of a moderator's level columns are summed).
+- *Leads*: a moderator is flagged for post hoc testing only when the
+  cross-validated R² > 0 and its permutation importance is positive in at
+  least 4 of 5 held-out folds.
 - *Importance*: permutation importance on held-out studies.
 - *Explanations*: exact tree SHAP values (Lundberg & Lee, 2017; Lundberg et
   al., 2020), accumulated local effects (Apley & Zhu, 2020), and partial
@@ -1162,9 +1193,13 @@ weights 1/(vᵢ + τ²), with τ² the total heterogeneity of the overall model
   2013) and gradient-boosted trees (XGBoost; Chen & Guestrin, 2016). The
   boosted trees can be tuned by nested cross-validation whose inner folds
   also hold out whole studies.
-- *What-if intervals*: a cluster bootstrap of studies for the CI (Field &
-  Welsh, 2007), and the CV+ prediction interval (Barber et al., 2021) with
+- *What-if intervals*: a cluster bootstrap of studies for an approximate CI
+  (Field & Welsh, 2007; it reflects refitting variability, not the smoothing
+  bias of trees), and the CV+ prediction interval (Barber et al., 2021) with
   whole studies held out and each study weighted once (Dunn et al., 2023).
+  The worst-case coverage of K-fold CV+ is 1 − 2α − min{2(1 − 1/K)/(m/K + 1),
+  (1 − K/m)/(K + 1)} (about 75% at m = 40, K = 5, α = 0.05), not 1 − 2α;
+  observed coverage is usually near nominal.
 
 Validation 29 checks the methods on simulated three-level data. Over 20
 datasets each:
