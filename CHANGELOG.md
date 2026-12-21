@@ -8,7 +8,10 @@ All notable changes to CoMeta will be documented in this file.
 - Steps 16 and 16b: the largest share of the total weight held by a single
   study, in the Detailed Statistics, with a dashboard caution above 25%.
 - Cell 1b: `ml_forest_design`, `ml_level_order`, `ml_study_weight_share`,
-  `ml_forest_leads` and `ml_cv_plus_floor`.
+  `ml_forest_leads`, `ml_forest_cv_r2` and `ml_cv_plus_floor`.
+- Step 16b: a **Seed** field (default 42) for the folds and models. The seed
+  is saved in the project file and used again on restore (before, it was
+  saved, but the benchmark always ran with 42).
 - Cell 1b: shared helpers for predictive models (`ml_prepare`, `ml_weights`,
   `ml_study_folds`, `ml_cross_validate`, `ml_oof_metrics`, `ml_study_check`,
   `ml_study_level_moderators`): canonical rows, random-effects weights,
@@ -86,7 +89,7 @@ All notable changes to CoMeta will be documented in this file.
   bootstrap and CV+ refits do not repeat the tuning, and the card, the
   Detailed Statistics and the Methods text say so.
 - **Validation 29: Machine learning, simulation** (new cell before the
-  summary; no R needed; about 5–8 min, time budget `V29_MAX_MINUTES`).
+  summary; no R needed; about 10 min, time budget `V29_MAX_MINUTES`).
   Simulated three-level data with known truths, 20 datasets each. It checks
   that SHAP, ALE and partial dependence locate a threshold; that the
   interaction screen finds true two-way interactions and rarely highlights
@@ -95,12 +98,14 @@ All notable changes to CoMeta will be documented in this file.
   studies (96.5–97.8% for the meta-regression, meta-forest and boosted
   trees); and that study folds never split a study, while row-wise folds
   overstate R² when a moderator identifies the study (R² −0.13 holding out
-  studies against +0.24 row-wise, with no true effect). 16 graded checks.
-  Also reported, not graded: with no moderator effect, Step 16's lead rule
-  flags a moderator in 15% of datasets (9 of 60 in a longer run), against
-  90–95% for the earlier rule. This check was planned as graded (≤ 10%) and
-  made INFO after the first run, rather than moving the bar to fit the
-  result.
+  studies against +0.24 row-wise, with no true effect); and that, with no
+  moderator effect, Step 16's lead rule flags a moderator in at most 10% of
+  datasets (5%, 1 of 20; 6 of 60 in a longer run; graded). 17 graded checks.
+  Also reported, not graded: the same rule with a single split's R² as the
+  gate (15%) and the earlier rule (90–95%). The lead check was first run
+  with a single-split gate, gave 15% and was made INFO rather than moving
+  the bar; it is graded again, at the planned ≤ 10%, after the gate was
+  changed to the repeated-split R².
 - README: a short machine-learning workflow (Steps 16 → 16b → What-if), a
   *Machine learning* paragraph in the Statistical methods with the
   simulation results, and the machine-learning references.
@@ -144,7 +149,12 @@ All notable changes to CoMeta will be documented in this file.
   Steps 9, 12 and 14) only when the forest's cross-validated R² > 0 AND its
   permutation importance is positive in at least 4 of the 5 held-out folds
   (or it is part of a highlighted interaction). Before, any positive mean
-  importance was enough. The Detailed Statistics list the number of positive
+  importance was enough. The R² for this gate is the mean over 5 repeated
+  5-fold study splits, with 200-tree forests in the folds (the main forest
+  keeps 500 trees), because the R² of a single split moves with how the
+  studies fall into folds; the Detailed Statistics show it beside the
+  single-split R², and the project file stores it. Step 16 takes longer
+  (25 extra fits of 200 trees). The Detailed Statistics list the number of positive
   folds per moderator and the leads. When the cross-validated R² ≤ 0, a
   caution is shown above every figure of the Explain tab (SHAP, ALE, partial
   dependence) and in each caption.
@@ -160,8 +170,11 @@ All notable changes to CoMeta will be documented in this file.
   the worst-case coverage of K-fold CV+ for the actual number of studies
   (Barber et al. 2021: about 75% for a 95% interval with 40 studies and 5
   folds; the 1 − 2α bound is for jackknife+), next to the near-nominal
-  coverage seen in simulation, and say that choosing the highest-R² model by
-  default is not reflected in the intervals.
+  coverage seen in simulation. The model dropdown now defaults to the
+  primary tree model named before the run (before: the highest-R² model),
+  so the default involves no choice by score; it marks the primary and the
+  highest-R² model, and a note says when another model was chosen that the
+  choice is not reflected in the intervals.
 - Step 16 gives the same numbers for the same data in every session. Before,
   the importance scores and the out-of-bag R² moved in the 2nd–3rd digit
   after a project file was restored, or when the rows or the ticked

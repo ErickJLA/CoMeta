@@ -234,7 +234,8 @@ held-out studies:
 | `ml_ale`, `ml_pdp_ice`, `ml_direction` | Accumulated local effects, partial dependence with ICE curves, and the direction of a moderator's SHAP values (Spearman ρ, or mean per level). |
 | `ClusterBootstrapForest`, `ml_forest_pipeline(X, n_estimators, oob_score, random_state)` | The meta-forest of Steps 16 and 16b (cluster bootstrap by study, √p columns per split, median / 'Missing' imputation, one-hot coded categories in `ml_level_order`: most frequent level first). |
 | `ml_forest_design(pipe, X, features)` | The coded matrix of a fitted forest, the columns of each moderator (to sum SHAP values per moderator) and one value column per moderator (for the interaction screen). |
-| `ml_forest_leads(importance_df, cv_r2, interactions)` | Step 16's leads: none unless the cross-validated R² > 0; then importance positive in ≥ `ML_LEAD_MIN_FOLDS` of 5 folds, or a member of a highlighted interaction. |
+| `ml_forest_cv_r2(X, y, w, groups, fold_groups, n_repeats, n_splits, n_trees, seed)` | The R² that gates the leads: out-of-fold R² averaged over `ML_LEAD_CV_REPEATS` (5) repeated study splits, with `ML_LEAD_CV_TREES` (200) trees per forest. |
+| `ml_forest_leads(importance_df, cv_r2, interactions)` | Step 16's leads: none unless the cross-validated R² (from `ml_forest_cv_r2`) > 0; then importance positive in ≥ `ML_LEAD_MIN_FOLDS` of 5 folds, or a member of a highlighted interaction. |
 | `ml_study_weight_share(w, groups)`, `ml_weight_share_note` | Largest single-study share of the total weight; caution above `ML_MAX_STUDY_WEIGHT_SHARE` (25%). |
 | `ml_cv_plus_floor(m, K, alpha)` | Worst-case coverage of K-fold CV+ (Barber et al. 2021): about 0.754 at m = 40, K = 5, α = 0.05. |
 | `ml_null_tau2(y, v, cfg)`, `ml_candidate_moderators(df, cfg)` | τ² for the weights (overall model, else DerSimonian–Laird) and the columns offered as moderators. |

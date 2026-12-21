@@ -632,15 +632,16 @@ applied.
   - `noise` ~ N(0, 1), row-level;
   - `site_code` ~ U(0, 1), study-level, used only in D.
 - 20 replicates per scenario (`V29_N_REP`), seeded by scenario and replicate.
-- Run time about 6.6 min (since part E was added); time budget 15 min
-  (`V29_MAX_MINUTES`).
+- Run time about 10 min (9.9 min in the test container, against 5.9 min
+  before part E's repeated-split gate, which adds 25 fits of 200 trees per
+  replicate); time budget 15 min (`V29_MAX_MINUTES`).
 - A check with fewer than 5 completed replicates becomes INFO, not graded.
 - Any engine error is a FAIL.
 
 Results below are from the run after the 1.1.0 changes to the forest
 (one-hot coding, √p columns per split) and the lead rule.
 
-**The 16 graded checks** (rates over 20 replicates):
+**The 17 graded checks** (rates over 20 replicates):
 
 | # | Part | Truth μ(x) | Model | Measure | Pass if | Result |
 |---|---|---|---|---|---|---|
@@ -656,10 +657,11 @@ Results below are from the run after the 1.1.0 changes to the forest
 | 14 | D | same | — | Row-wise folds split at least one study | rate = 1 | 1.00 |
 | 15 | D | same | Forest (200 trees) on site_code, noise | Mean study-grouped CV R² | ≤ 0.05 | −0.129 |
 | 16 | D | same | same | Mean (row-wise R² − grouped R²) | ≥ 0.10 | +0.368 (row-wise 0.238) |
+| 17 | E | none (μ = 0), τ = 0.1 | Step 16 forest and lead rule (2.5) on dose, noise, ph, site | Datasets with any lead | ≤ 0.10 | 0.05 (1 of 20) |
 
 Part C uses τ²_tot = 0.0125 (= 0.1² + 0.05²) for the weights.
 
-**The 6 INFO rows:**
+**The 6 INFO rows** (with part E's notes):
 - ALE and PDP step size: max − min of the curve, 0.387 and 0.388, against a
   true 0.4. Noise wiggles add to the range and the smoothing of the step by
   averaged trees takes from it (with all columns tried per split, before
@@ -670,24 +672,35 @@ Part C uses τ²_tot = 0.0125 (= 0.1² + 0.05²) for the weights.
   often. The strong interaction is still found 20 of 20 times.
 - Share of additive datasets with any highlighted pair: 0.10 (2 of 20; was
   0.20).
-- **Part E, lead rule on a truth with no moderator effect** (μ = 0, τ = 0.1;
-  dose, noise, ph, site; Step 16's own grouped permutation importance, 500
-  trees, 5 folds, 10 permutations; the interaction screen is run when
-  R² > 0): datasets with any lead under the 1.1.0 rule: **0.15** (3 of 20;
-  9 of 60 in a separate run of 60 further replicates). Under the earlier
-  rule (any positive mean importance): **0.95** (0.90 in the 60-replicate
-  run); "positive in ≥ 4 of 5 folds" alone, without the R² gate: 0.65. The
-  CV R² was > 0 in 3 of 20 null datasets (mean −0.112); 8 of the 9 false
-  leads of the longer run had R² between 0.005 and 0.05.
+- **Part E, lead rule on a truth with no moderator effect** (check 17;
+  μ = 0, τ = 0.1; dose, noise, ph, site; Step 16's own grouped permutation
+  importance, 500 trees, 5 folds, 10 permutations; the gate is
+  `ml_forest_cv_r2`, 5 × 5 folds with 200 trees; the interaction screen is
+  run when either R² below is > 0). Graded: **0.05** (1 of 20). INFO rows:
+  - the same rule with the R² of a single 5-fold split as the gate (the
+    first version of the 1.1.0 rule): **0.15** (3 of 20);
+  - the earlier rule (any positive mean importance): **0.95**.
+
+  In a separate run of 60 further replicates (seeds 20–79), not part of the
+  cell: **0.10** (6 of 60) with the repeated-split gate, 0.15 (9 of 60)
+  with the single-split gate, 0.90 with the earlier rule. Over all 80
+  replicates the graded rule flagged 7 (8.8%). The repeated-split R² was
+  > 0 in 6 of 60 null datasets (single split: 9 of 60), and each of these 6
+  gave a lead; 5 of the 6 had R² below 0.04. One dataset gained a lead
+  under the new gate (R² 0.002 repeated, −0.044 single).
 
 **Criteria to note.**
-- Part E was planned as a graded check at ≤ 0.10. The first run gave 0.15,
-  and the 60-replicate run confirmed it. It is reported as INFO, against
-  0.10 as a reference, rather than moving the bar after seeing the result.
-  The rule cuts false leads on pure noise from about 90–95% to about 15%; it
-  does not make them rare. A stricter gate (for example R² > 0.05) would cut
-  most of the rest; it was not adopted, because it would be tuned on this
-  cell.
+- Part E was planned as a graded check at ≤ 0.10. With the single-split
+  gate the first run gave 0.15 (9 of 60 in a longer run), and the row was
+  made INFO rather than moving the bar. The gate was then changed on a
+  principle fixed before re-running (average the R² over 5 repeated 5-fold
+  splits, the noise of a single split being the problem), and the check was
+  graded again at the original ≤ 0.10, with no other change. It passes at
+  0.05, but the 60-replicate run sat at the bar (0.10), so the margin is
+  small: the rule cuts false leads on pure noise from about 90–95% to about
+  5–10%; it does not make them impossible. A threshold above 0 on the R²
+  (for example 0.05) would cut most of the rest; it was not adopted,
+  because it would be tuned on this cell.
 - Check 6 (per pair, graded) and the per-dataset INFO row of part B were
   defined *after* a pilot showed that the per-dataset false-lead rate is not
   near zero. The interaction screen's 5% size cutoff was not changed, because raising

@@ -605,13 +605,14 @@ permutation importance on held-out studies. Each moderator is marked
 also gives the out-of-bag R² with a reading guide and the step where each
 lead should be tested. A moderator is a **lead** only when both hold: the
 forest predicts held-out studies better than their mean (cross-validated
-R² > 0), and the moderator helps predictions in at least 4 of the 5 held-out
-folds (members of a highlighted interaction also count, when R² > 0). With
-no moderator effect, this rule flagged a lead in few simulated datasets
-(Validation 29, part E). **🔢 Detailed Statistics** lists the data,
+R² > 0, averaged over 5 repeated 5-fold splits so that one lucky split does
+not decide), and the moderator helps predictions in at least 4 of the 5
+held-out folds (members of a highlighted interaction also count, when
+R² > 0). With no moderator effect, this rule flagged a lead in 5–10% of
+simulated datasets (Validation 29, part E). **🔢 Detailed Statistics** lists the data,
 the forest settings, the weights (τ² and its source), the out-of-bag R², the
 cross-validated R², RMSE and MAE (each effect size predicted by a forest
-fitted without its study), each importance score with its SD across folds
+fitted without its study), the repeated-split R² used for the leads, each importance score with its SD across folds
 and the number of folds where it is positive, the leads, and the largest
 share of the total weight held by a single study (the dashboard adds a
 caution above 25%). It also names the moderators that never vary within a study (their
@@ -686,8 +687,9 @@ known (see [Statistical methods](#5-statistical-methods)).
 
 **Step 16b – Predictive Benchmark.** Which model predicts the effect size of a
 *new study* best? Tick the moderators (those of Step 16 are ticked for you)
-choose 5 or 10 repeats, and name the **primary tree model** (the meta-forest
-by default, or boosted trees) before running. Four models (five with tuning)
+choose 5 or 10 repeats and a random seed (42 by default), and name the
+**primary tree model** (the meta-forest by default, or boosted trees) before
+running. Four models (five with tuning)
 are fitted without some studies and scored on them:
 - the **weighted mean** of the training studies (the reference, R² = 0);
 - the **multilevel meta-regression** with linear terms (REML, τ² and σ²,
@@ -758,10 +760,12 @@ effect sizes with 5 repeats; a progress bar shows each fit.
 The **🔮 What-if** tab predicts the effect size of a study with moderator
 values you choose. Every moderator starts at a typical value (the median, or
 the most frequent level), so you only change the ones you care about. The
-model defaults to the one with the highest R² in the benchmark; you can
-switch to the meta-forest, boosted trees (fixed or tuned) or the
-meta-regression to compare. Choosing the model by its score is not reflected
-in the intervals (the card says so). If the chosen
+model defaults to the primary tree model you named before the run (so the
+default involves no choice by score); the list also marks the model with the
+highest R². You can switch to the meta-forest, boosted trees (fixed or
+tuned) or the meta-regression to compare. If you pick another model after
+seeing the scores, that choice is not reflected in the intervals (the card
+says so). If the chosen
 model's cross-validated R² is ≤ 0, a caution says its scenario predictions
 are no better than the overall mean. Each prediction comes with:
 - an approximate **confidence interval** from a cluster bootstrap (the model
@@ -946,7 +950,7 @@ A **project file** (`.json`) keeps your work across days in one file:
   (e.g. the pooled effect with its CI, or each subgroup's estimate). For Steps
   12–24 the step's own options are kept too (moderators, types and reference
   levels; spline moderator, df and adjustments; meta-forest moderators;
-  benchmark moderators and repeats;
+  benchmark moderators, repeats, seed and primary tree model;
   PET-PEESE threshold and precision term; time-lag precision term; cumulative
   aggregation and order);
 - a **log** of what changed in each revision.
@@ -1181,7 +1185,7 @@ weights 1/(vᵢ + τ²), with τ² the total heterogeneity of the overall model
   with √p columns tried per split and one-hot coded categorical moderators
   (SHAP values of a moderator's level columns are summed).
 - *Leads*: a moderator is flagged for post hoc testing only when the
-  cross-validated R² > 0 and its permutation importance is positive in at
+  cross-validated R² (mean over 5 repeated 5-fold study splits) > 0 and its permutation importance is positive in at
   least 4 of 5 held-out folds.
 - *Importance*: permutation importance on held-out studies.
 - *Explanations*: exact tree SHAP values (Lundberg & Lee, 2017; Lundberg et
@@ -1214,10 +1218,11 @@ datasets each:
 - *Leakage*: with no moderator effect and a moderator that only identifies
   the study, holding out whole studies gave R² −0.13, while row-wise folds
   gave +0.24, the optimism that the leakage check shows.
-- *Lead rule* (reported, not graded): with no moderator effect at all, the
-  rule flagged a lead in 15% of datasets (9 of 60 in a longer run), against
-  90–95% for the earlier rule (any positive mean importance). Fewer false
-  leads, but not none: a lead is still only a lead.
+- *Lead rule*: with no moderator effect at all, the rule flagged a lead in
+  5% of datasets (1 of 20; 6 of 60 in a longer run), against 15% when the
+  R² of a single split was the gate and 90–95% for the earlier rule (any
+  positive mean importance). Fewer false leads, but not none: a lead is
+  still only a lead.
 
 ### References
 
@@ -1427,10 +1432,10 @@ known interaction or no moderator effect, and checks Steps 16 and 16b. The
 checks are SHAP, ALE and partial dependence finding the threshold; the
 interaction screen finding true interactions while rarely flagging additive
 pairs; the coverage of the CV+ prediction interval on new studies; and folds
-that hold out whole studies, against the leakage of row-wise folds. It also
-reports (not graded) how often Step 16's lead rule flags a moderator when no
-moderator has an effect. It needs the Step 16 cell to have been run (not
-used) and takes about 5–8 min, with a time budget (`V29_MAX_MINUTES`).
+that hold out whole studies, against the leakage of row-wise folds; and how
+rarely Step 16's lead rule flags a moderator when no moderator has an
+effect. It needs the Step 16 cell to have been run (not used) and takes
+about 10 min, with a time budget (`V29_MAX_MINUTES`).
 
 The summary cell exports the results, with package versions, to
 `cometa_validation_results.json`.
