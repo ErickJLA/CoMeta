@@ -99,7 +99,7 @@ Steps 7–24 "Save analysis" → project file (data versions + named analyses:
 | **17–20. Publication bias** | Egger, trim-and-fill, PET-PEESE, time-lag test, the overview of all of them (19c), funnel plot. |
 | **21–26. Sensitivity and complementary analyses** | Leave-one-out, Baujat, cumulative meta-analysis, maps, trends. |
 | **27. Project File** | Project manager, warnings log. |
-| **🧪 Validation cells** | R setup, Validations 1–29 (Python vs R, and Monte Carlo checks; 29 simulates data for the machine-learning steps), Validation 11 (unit tests), summary and export. |
+| **🧪 Validation cells** | R setup, Validations 1–29 and 29b (Python vs R, and Monte Carlo checks; 29 simulates data for the machine-learning steps; 29b is an opt-in long run of hours, off by default), Validation 11 (unit tests), summary and export. |
 
 ### 2.2 The keys in `ANALYSIS_CONFIG`
 
@@ -234,6 +234,7 @@ held-out studies:
 | `ml_ale`, `ml_pdp_ice`, `ml_direction` | Accumulated local effects, partial dependence with ICE curves, and the direction of a moderator's SHAP values (Spearman ρ, or mean per level). |
 | `ClusterBootstrapForest`, `ml_forest_pipeline(X, n_estimators, oob_score, random_state)` | The meta-forest of Steps 16 and 16b (cluster bootstrap by study, √p columns per split, median / 'Missing' imputation, one-hot coded categories in `ml_level_order`: most frequent level first). |
 | `ml_forest_design(pipe, X, features)` | The coded matrix of a fitted forest, the columns of each moderator (to sum SHAP values per moderator) and one value column per moderator (for the interaction screen). |
+| `ml_forest_gate_r2(results)`, `ml_forest_r2_positive(results)` | The one R² of a Step 16 result that decides the leads and every "may describe noise" caution (repeated-split, then single-split, then out-of-bag), and whether it is > 0. Use these, not a stored R² directly, in any new display. |
 | `ml_forest_cv_r2(X, y, w, groups, fold_groups, n_repeats, n_splits, n_trees, seed)` | The R² that gates the leads: out-of-fold R² averaged over `ML_LEAD_CV_REPEATS` (5) repeated study splits, with `ML_LEAD_CV_TREES` (200) trees per forest. |
 | `ml_forest_leads(importance_df, cv_r2, interactions)` | Step 16's leads: none unless the cross-validated R² (from `ml_forest_cv_r2`) > 0; then importance positive in ≥ `ML_LEAD_MIN_FOLDS` of 5 folds, or a member of a highlighted interaction. |
 | `ml_study_weight_share(w, groups)`, `ml_weight_share_note` | Largest single-study share of the total weight; caution above `ML_MAX_STUDY_WEIGHT_SHARE` (25%). |
@@ -488,7 +489,12 @@ search the notebook for `fisher_z` and `raw_correlation`.
    (recorded as *not run*). A validation that uses only fixed datasets
    starts with `if reference_only_validation(n, title):`.
 4. Record the outcome with `record_validation(n, title, checks, notes=...)`,
-   where `checks` is a list of `(check, 'PASS'/'FAIL'/'INFO')`.
+   where `checks` is a list of `(check, 'PASS'/'FAIL'/'INFO'/'INCOMPLETE')`.
+   Use INCOMPLETE for a graded check that could not finish (for example a
+   time budget): it is neither passed nor failed, and the validation is then
+   listed as INCOMPLETE, never PASS. Long runs (hours) go in a separate
+   opt-in cell that is off by default, like Validation 29b, not in a graded
+   validation.
 5. Increase `N_VALIDATIONS` in **Validation Summary & Export** and list the
    new validation in the README.
 

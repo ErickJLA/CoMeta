@@ -9,6 +9,23 @@ All notable changes to CoMeta will be documented in this file.
   study, in the Detailed Statistics, with a dashboard caution above 25%.
 - Cell 1b: `ml_forest_design`, `ml_level_order`, `ml_study_weight_share`,
   `ml_forest_leads`, `ml_forest_cv_r2` and `ml_cv_plus_floor`.
+- **Validation 29b (long, opt-in)**, a new cell after Validation 29, off by
+  default (it takes hours). It measures the coverage of the What-if
+  confidence interval of the true mean effect at fixed scenarios (meta-
+  regression, meta-forest, boosted trees; 200 datasets per truth), and
+  confirms Step 16's lead rule on 200 null datasets with seeds no other run
+  used. The reporting and decision rules are written in the cell and were
+  fixed before the first run. Results (docs/ML_AUDIT.md 3.6, 4.1): the
+  lead rule is confirmed (15 of 200 = 7.5%, exact 95% interval 4.3–12.1%);
+  the 95% What-if confidence interval under-covers (meta-forest 87.5–92.5%,
+  boosted trees 88.5–95%, meta-regression far below nominal when its linear
+  form is wrong). The interval method is unchanged.
+- Validation 29: a graded check with fewer than 5 replicates (time budget)
+  is **INCOMPLETE** instead of INFO, and never counts as a pass; the
+  validation summary lists Validation 29 as INCOMPLETE. The summary line
+  gives the run time and the replicates completed per part.
+- Cell 1b: `ml_forest_gate_r2` and `ml_forest_r2_positive`: the one R² that
+  decides Step 16's leads and its "may describe noise" cautions.
 - Step 16b: a **Seed** field (default 42) for the folds and models. The seed
   is saved in the project file and used again on restore (before, it was
   saved, but the benchmark always ran with 42).
@@ -154,7 +171,11 @@ All notable changes to CoMeta will be documented in this file.
   keeps 500 trees), because the R² of a single split moves with how the
   studies fall into folds; the Detailed Statistics show it beside the
   single-split R², and the project file stores it. Step 16 takes longer
-  (25 extra fits of 200 trees). The Detailed Statistics list the number of positive
+  (25 extra fits of 200 trees). The dashboard's summary sentence and its R²
+  card now use this same R² (they used the out-of-bag R², so with an
+  out-of-bag R² > 0 and a cross-validated R² ≤ 0 the dashboard reported a
+  signal next to the "may describe noise" caution); the out-of-bag R² is
+  shown beside it. Results, leads and stored key results are unchanged. The Detailed Statistics list the number of positive
   folds per moderator and the leads. When the cross-validated R² ≤ 0, a
   caution is shown above every figure of the Explain tab (SHAP, ALE, partial
   dependence) and in each caption.

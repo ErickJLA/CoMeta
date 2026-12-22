@@ -213,8 +213,12 @@ cross-validated R² averaged over 5 repeated 5-fold study splits
 (`ML_LEAD_CV_TREES`) to keep the run time down. The main forest and the
 permutation importance still use 500 trees and one split. The Detailed
 Statistics show both numbers, with the range of the repeated-split R² over
-the 5 repeats; the project file stores it as `cv_r2_gate`. On the Curtis data
-(29 studies) the single-split R² is −0.125 and the repeated-split R² −0.083.
+the 5 repeats; the project file stores it as `cv_r2_gate`. On the example
+data set bundled with the notebook (Curtis & Wang 1998, elevated CO₂ effects
+on woody plants: 102 log response ratios from 29 studies; moderators
+`method`, `fungrp`, `time`, plus a `year` column that the test scripts fill
+with random values, so it has no effect) the single-split R² is −0.125 and
+the repeated-split R² −0.083.
 The extra 25 fits of 200 trees add about the run time of two 500-tree
 importance passes.
 
@@ -350,10 +354,38 @@ truth with no moderator effect and reports the single-split gate and the
 earlier rule beside it; see 4.1. Results saved before the repeated-split R²
 existed fall back to the single-split R², then the OOB R².)
 
-When the cross-validated R² is ≤ 0, the same caution ("may describe noise
-the forest fitted") is shown on the dashboard card, above every figure of
-the Explain tab (SHAP, ALE, partial dependence), in each figure caption and
-in the Results text.
+**One R² decides both the leads and the cautions.** `ml_forest_gate_r2`
+(Cell 1b) returns the repeated-split cross-validated R² (`cv_r2_gate`); for
+results saved before it existed, the single-split cross-validated R²
+(`cv_r2`), else the out-of-bag R² (`oob_r2`). `ml_forest_r2_positive` is
+true when that value is finite and > 0. Every display uses these two
+functions:
+- the leads (`ml_forest_leads`, via `mf_leads`) and the post hoc note of
+  Steps 9, 12 and 14;
+- the dashboard: the summary sentence ("no better than their mean" / "explains
+  about x%"), the R² card, and the "What to do next" card;
+- the caution "may describe noise the forest fitted", shown above every
+  figure of the Explain tab (SHAP, ALE, partial dependence) and in each
+  figure caption;
+- the Results text.
+
+So a user never sees leads together with the caution, and the two cannot
+disagree because two different R² values were read. (Fixed in 1.1.0 after
+review: the dashboard's summary sentence and R² card read the out-of-bag R²,
+so with an out-of-bag R² > 0 and a repeated-split R² ≤ 0 the dashboard
+reported a signal beside the caution. They now show the gate R², with the
+out-of-bag R² beside it. A unit test covers both directions: single-split
+R² > 0 with repeated-split R² ≤ 0, and the reverse.)
+
+**What the rule protects against.** With no moderator effect, nearly all
+of the protection comes from the R² gate. In 200 fresh null datasets
+(Validation 29b, 4.1) the repeated-split R² was > 0 in 15, and every one of
+those 15 gave a lead; none of the other 185 could. So on pure noise the
+"positive in ≥ 4 of 5 folds" condition removed no false lead once the gate
+was passed. That condition matters when the forest does predict: it keeps
+out moderators that help only in some folds. The rule therefore says "the
+forest as a whole predicts held-out studies, and this moderator helps
+consistently"; it does not test any single moderator.
 
 If a tested moderator is a lead, a warning box says the test is post hoc and
 its p-values optimistic. It also names the interaction when both of its
@@ -539,6 +571,41 @@ mean R².)
   which pull predictions at extreme moderator values toward the middle, so
   it need not cover the true mean effect at the scenario at the nominal rate.
 
+**Measured coverage of the confidence interval** (Validation 29b, opt-in
+long cell; rule written before the run: INFO with Monte Carlo SE, a model
+"under-covers" if its coverage is below 0.90 at any scenario). Design of
+Validation 29 part C (40 studies, τ = 0.1), 200 datasets per truth on fresh
+seeds, the notebook's interval (B = 200, forests of 100 trees, 95%
+percentile), target the true mean effect μ(x). Scenarios use site = clay
+(no site effect) except the last. Monte Carlo SE about 0.02 for each cell.
+
+| Truth | Model | dose 2.5 | 4.5 | 5.5 | 7.5 | 7.5, sand | Mean width |
+|---|---|---|---|---|---|---|---|
+| linear | mv | 0.935 | 0.940 | 0.930 | 0.905 | 0.905 | 0.14 |
+| linear | forest | 0.910 | 0.900 | 0.920 | 0.915 | 0.910 | 0.25 |
+| linear | xgb | 0.925 | 0.885 | 0.920 | 0.935 | 0.915 | 0.26 |
+| threshold | mv | 0.715 | 0.030 | 0.050 | 0.800 | 0.745 | 0.15 |
+| threshold | forest | 0.910 | 0.885 | 0.910 | 0.875 | 0.925 | 0.25 |
+| threshold | xgb | 0.930 | 0.950 | 0.925 | 0.910 | 0.935 | 0.26 |
+
+By the rule, all three models **under-cover**, for different reasons:
+- `mv` covers 0.905–0.94 when its linear form is right, and fails on the
+  threshold truth (0.03 and 0.05 next to the step): a linear model cannot
+  follow a step, so its interval is centred on the best straight line, not
+  on μ(x). This is misspecification, not a fault of the bootstrap; it is
+  the reason the benchmark compares the meta-regression with trees.
+- `forest` is below 0.95 at every scenario (0.875–0.925), and below 0.90 at
+  dose 4.5 and 7.5 of the threshold truth. Next to the step (dose 4.5,
+  μ = 0) 21 of its 23 misses lie above μ, as the trees smooth the step; at
+  dose 7.5 they fall on both sides (16 above, 9 below). This matches an independent
+  reimplementation by a reviewer (89–93%, lowest at dose 7.5).
+- `xgb` is near nominal on the threshold truth (0.91–0.95) and below 0.90
+  at one scenario of the linear truth (0.885 ± 0.023).
+
+The interval is therefore labelled correctly as approximate: for the tree
+models, read a nominal 95% interval as roughly a 90% interval at 40 studies.
+The interval method was not changed after this result (see 6.4, item 18).
+
 **Prediction interval** (`ml_cv_plus_interval`; CV+ of Barber et al. 2021,
 grouped as in Dunn et al. 2023):
 1. One 5-fold study split (`ml_study_folds(groups, 5, 1, seed)`, with the
@@ -632,10 +699,27 @@ applied.
   - `noise` ~ N(0, 1), row-level;
   - `site_code` ~ U(0, 1), study-level, used only in D.
 - 20 replicates per scenario (`V29_N_REP`), seeded by scenario and replicate.
-- Run time about 10 min (9.9 min in the test container, against 5.9 min
-  before part E's repeated-split gate, which adds 25 fits of 200 trees per
-  replicate); time budget 15 min (`V29_MAX_MINUTES`).
-- A check with fewer than 5 completed replicates becomes INFO, not graded.
+- Run time about 10 min: 9.5 and 11.7 min in two runs in the test
+  container (5.9 min before part E's repeated-split gate, which adds 25
+  fits of 200 trees per replicate; part E now takes more than half the
+  time). Time budget 15 min (`V29_MAX_MINUTES`). The replicates of all
+  checks run in turn, so on a machine about 1.5× slower the budget would
+  stop the cell with every check at about 19 of 20 replicates, still graded;
+  a check falls below 5 replicates, and shows as INCOMPLETE, only on a
+  machine about 4× slower.
+- A graded check with fewer than 5 completed replicates (`V29_MIN_REP`;
+  only possible when the time budget stops the cell) is **INCOMPLETE**: it is
+  not graded and never counts as a pass. The validation registry counts it
+  apart from PASS, FAIL and INFO, and the validation summary then lists
+  Validation 29 as INCOMPLETE, not PASS (amber). INCOMPLETE rather than FAIL
+  because a slow machine is not evidence that a method is wrong; but a check
+  that would fail can no longer drop out of the grading unseen. (Changed
+  after review; before, such a check became INFO.) The replicates run in
+  turn across all checks, so a budget stop leaves every check partly done.
+- The summary line reports the run time against the budget and, per part,
+  the replicates completed and the minutes used. Last run: "run time 9.5
+  min of a 15-min budget; replicates completed (minutes) per part: A 20/20
+  (0.7), B 20/20 (2.0), C 20/20 (1.0), D 20/20 (0.5), E 20/20 (5.4)".
 - Any engine error is a FAIL.
 
 Results below are from the run after the 1.1.0 changes to the forest
@@ -701,6 +785,13 @@ Part C uses τ²_tot = 0.0125 (= 0.1² + 0.05²) for the weights.
   5–10%; it does not make them impossible. A threshold above 0 on the R²
   (for example 0.05) would cut most of the rest; it was not adopted,
   because it would be tuned on this cell.
+- Because the gate was revised after a first failure, and because 20
+  replicates can barely separate a good rule from a poor one (with a bar of
+  ≤ 2 of 20, a rule with a true rate of 10% passes 68% of the time, one with
+  15% passes 41% and one with 20% passes 21%), the in-cell 1 of 20 is not
+  the confirmation. The confirmation is the run on 200 fresh seeds in
+  Validation 29b (below), with its rule written before it was run: 15 of
+  200 (0.075; exact 95% interval 0.043–0.121), confirmed.
 - Check 6 (per pair, graded) and the per-dataset INFO row of part B were
   defined *after* a pilot showed that the per-dataset false-lead rate is not
   near zero. The interaction screen's 5% size cutoff was not changed, because raising
@@ -717,13 +808,34 @@ Part C uses τ²_tot = 0.0125 (= 0.1² + 0.05²) for the weights.
 The coverage criterion (≥ 0.92) is one-sided. Over-coverage (about 0.97) is
 reported but not graded.
 
+**Validation 29b (long, opt-in; the cell after Validation 29).** It is off by
+default and not part of the validation summary: the full run took 5.1
+CPU-hours (1 h 45 min on 3 processes; its replicates depend only on their
+own seeds, so they can be split and pooled). Its reporting and decision
+rules are written in the cell and were committed before the first run.
+1. *Coverage of the What-if confidence interval* of μ(x): results and
+   reading in 3.6. All three models under-cover by the rule (coverage below
+   0.90 at one or more scenarios); for the tree models, coverage was
+   0.875–0.95.
+2. *Lead rule on 200 fresh null datasets* (replicates 1000–1199, data seeds
+   295000–295199, which no other run used; the 1.1.0 rule unchanged).
+   Decision rule: confirmed if the rate is ≤ 0.10 and the upper end of its
+   exact 95% interval ≤ 0.15. (With 200 datasets this needs at most 19
+   leads: 20 of 200 gives an upper end of 0.1502.) Result: **15 of 200 =
+   0.075, exact 95% interval 0.043–0.121: confirmed.** The repeated-split R²
+   was > 0 in 15 datasets and each gave a lead; with R² ≤ 0, none (as
+   designed). With a single split's R² as the gate the rate would have been
+   0.125. Ten of the 15 false leads had a gate R² below 0.035 (range
+   0.0015–0.116). Pooled with the earlier 80 replicates (7 of 80): 22 of
+   280 = 0.079 (exact 95% interval 0.050–0.117).
+
 ### 4.2 Unit tests (Validation 11, pytest)
 
-The filter `-k "ml_ and not spline"` selects 23 tests, but 3 of them are
+The filter `-k "ml_ and not spline"` selects 24 tests, but 3 of them are
 REML/ML *estimator* tests whose names contain "ml_"
 (`test_reml_estimator_zero_heterogeneity`,
 `test_reml_estimator_positive_heterogeneity`, `test_ml_underestimates_reml`).
-The machine-learning tests number **20**:
+The machine-learning tests number **21**:
 
 1. `round_sig_keeps_special_values`: 4-digit rounding is exact; 0 and NaN are
    kept; 1e-14 relative noise is removed.
@@ -790,6 +902,13 @@ The machine-learning tests number **20**:
 20. `forest_cv_r2_averages_repeated_study_splits`: the lead-gate R² stores
     one R² per repeat and their mean; a clear step gives R² > 0.5; the same
     seed repeats exactly and another seed gives other splits.
+
+21. `forest_one_r2_decides_leads_and_cautions`: with a single-split R² > 0
+    and a repeated-split R² ≤ 0, there are no leads and the caution
+    applies; in the reverse case, leads and no caution; the fallback order
+    for old results (single split, then out-of-bag); and, when Step 16 has
+    been run in the session, that the dashboard text and `mf_leads` agree
+    in both cases.
 
 Steps 16 and 16b also have end-to-end checks (UI driver scripts) outside the
 notebook (among them: the What-if default is the primary model, and a
@@ -862,17 +981,23 @@ tuning in a session where it is unavailable stops with a note.
    levels, the full search over 2-partitions, and ordering the levels once
    before growing the forest ("order a priori"); they found the a priori
    ordering at least as good as the full search and recommend it as the
-   default in random forests; CoMeta's one-hot choice follows the brief for this release (no
-   dependence on level names, no target information in the coding) and the
-   comparison is left to 1.2.0. Many-level
+   default in random forests. CoMeta uses one-hot coding for two reasons: the
+   forest does not depend on the level names (2.1), and the coding uses no
+   information from the outcome, so it cannot leak across folds. "Order a
+   priori" orders the levels by their mean outcome and would need to be
+   refitted inside each fold. The comparison is planned for 1.2.0. Many-level
    moderators add many columns, which raises √p and dilutes the chance that
    a numeric moderator is tried at a split. Exact invariance to level names
    needs distinct level counts (2.1).
 6. **Random-forest settings.** √p columns per split (since 1.1.0; before,
    all, i.e. bagged trees). `min_samples_leaf = 3` counts rows, so a leaf can
-   hold one study. MetaForest (Van Lissa 2020) uses R's p/3. The effect of
-   these choices on bias and variance has not been studied here; Validation
-   29 was re-run with √p and still passes (4.1).
+   hold one study. MetaForest (Van Lissa 2020) uses R's p/3; with the 6
+   coded columns of Validation 29, p/3 also tries 2 columns, like √p. The
+   number of columns per split has been studied here only in the pilot below
+   and in Validation 29 (which passes with √p, 4.1); `min_samples_leaf` and
+   the number of trees have not been varied. A full Validation 29 run with
+   `max_features = 0.5`, with its decision rule written first, is planned
+   (6.6).
 
    **Offline pilot of `max_features`** (not part of Validation 29; same data
    and Step 16 forest as part B and part A of Validation 29, 20 replicates
@@ -955,7 +1080,15 @@ tuning in a session where it is unavailable stops with a note.
 17. **Small numbers of studies.** Below 19 studies (α = 0.05) the PI is
     capped at the extreme values, and nominal coverage is not reached (a
     warning is shown).
-18. **Bootstrap CI** (labelled approximate since 1.1.0).
+18. **Bootstrap CI** (labelled approximate since 1.1.0). Measured coverage
+    of μ(x) at 40 studies (Validation 29b, 3.6): meta-forest 0.875–0.925,
+    boosted trees 0.885–0.95, meta-regression 0.905–0.94 when its linear
+    form is right and as low as 0.03 when it is not. Under the rule written
+    before the run, all three under-cover (below 0.90 at one or more
+    scenarios). Candidate fixes for 1.2.0, each to be checked by the same
+    cell before adoption: a bias-corrected (BCa) or studentised bootstrap,
+    more trees per refit, or a calibration factor; the card could also
+    state the measured coverage.
     - Percentile intervals with B = 100–500.
     - It reflects refitting variability, not the smoothing bias of trees.
     - Forest refits use 100 trees, which adds Monte Carlo noise and widens
@@ -997,18 +1130,45 @@ tuning in a session where it is unavailable stops with a note.
     missing moderators would test the guardrails more directly.
 
 ### 6.6 Suggested improvements, roughly in order of value
-1. Add an uncertainty statement for R² and ΔR²: a study-level bootstrap of
-   the out-of-fold losses.
-2. (Done in 1.1.0: one-hot coding.) Compare with a fold-fitted target
+1. Add an uncertainty statement for R² and ΔR². A study-level bootstrap of
+   the out-of-fold losses is cheap, but it keeps the fitted models fixed, so
+   it ignores the variability of refitting and may understate the
+   uncertainty. Bates, Hastie & Tibshirani (2021) showed that naive
+   cross-validation intervals for prediction error can under-cover badly,
+   because the folds share training data, and proposed a nested CV estimate
+   of the variance. Whichever is chosen, its coverage should be checked by
+   simulation at 20–40 studies before it is adopted.
+2. Drop-one importance (refit without the moderator; 6.2, item 8), planned
+   for 1.2.0, in place of row-wise permutation importance. Study-level
+   permutation (shuffle a study-level moderator across studies, not rows) is
+   a cheaper option that fixes the estimand but not the extrapolation that
+   Hooker et al. (2021) describe.
+3. A full Validation 29 run, plus the fresh-seed null run of Validation 29b,
+   with `max_features = 0.5`, with the decision rule written before the run
+   (6.2, item 6); and a comparison with Wright & König's (2019) a priori
+   ordering of levels (6.2, item 5). Both planned for 1.2.0.
+4. (Done in 1.1.0: one-hot coding.) Compare with a fold-fitted target
    encoding for many-level moderators.
-3. Use a fold-specific τ² for the weights.
-4. Use a variance-adaptive (normalised) CV+ interval, or one that adds the
+5. Use a fold-specific τ² for the weights.
+6. Use a variance-adaptive (normalised) CV+ interval, or one that adds the
    new study's *v* explicitly.
-5. Use study-level permutation importance.
-6. Calibrate the Gower threshold by simulation, or report the distance
-   itself as a continuous measure.
-7. Extend Validation 29 to 15–20 studies, binary effect sizes, missing
-   moderators and shared controls.
+7. Show the gate R² with its range over the repeats next to the leads (the
+   dashboard and the Results text give the value, not the range), so users
+   see how close to 0 it was.
+8. Check the per-study weighting of the grouped CV+ interval against the
+   hierarchical construction of Lee, Barber & Willett (2026). That would turn
+   the assumption in 3.6 into a statement.
+9. A periodic long run of Validation 29 with 200 replicates per graded
+   check. With 20 replicates, a rate of 1.00 only shows that the true rate
+   is above about 0.83 (one-sided 97.5% exact bound); 200 replicates would
+   give the audit firm numbers.
+10. Calibrate the Gower threshold by simulation, or report the distance
+    itself as a continuous measure.
+11. Extend Validation 29 to 15–20 studies, binary effect sizes, missing
+    moderators and shared controls.
+12. (Done after review: Validation 29b, an opt-in long cell, measures the
+    coverage of the What-if confidence interval and confirms the lead rule
+    on 200 fresh null datasets; see 3.6 and 4.1.)
 
 ---
 
@@ -1025,6 +1185,12 @@ Lissa (2020) in *Small sample size solutions*, 186–202. Full entries are in
 README §5.
 
 ### Further references (cited in this audit only)
+
+- Bates, S., Hastie, T., & Tibshirani, R. (2021). Cross-validation: what
+  does it estimate and how well does it do it? arXiv.
+  https://doi.org/10.48550/arxiv.2104.00673 (published in the *Journal of
+  the American Statistical Association*, 2024,
+  https://doi.org/10.1080/01621459.2023.2197686)
 
 - Hooker, G., Mentch, L., & Zhou, S. (2021). Unrestricted permutation forces
   extrapolation: variable importance requires at least one more model, or

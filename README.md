@@ -602,8 +602,9 @@ explore which moderators may matter, then test them with Steps 9 or 12. It is
 not a confirmatory test. The **Results** dashboard shows each moderator's
 permutation importance on held-out studies. Each moderator is marked
 *consistent*, *unstable* or *none* by how it varies across folds. The dashboard
-also gives the out-of-bag R² with a reading guide and the step where each
-lead should be tested. A moderator is a **lead** only when both hold: the
+also gives the cross-validated R² (the one the leads use; the out-of-bag R²
+is shown beside it) with a reading guide, and the step where each lead
+should be tested. A moderator is a **lead** only when both hold: the
 forest predicts held-out studies better than their mean (cross-validated
 R² > 0, averaged over 5 repeated 5-fold splits so that one lucky split does
 not decide), and the moderator helps predictions in at least 4 of the 5
@@ -1199,7 +1200,9 @@ weights 1/(vᵢ + τ²), with τ² the total heterogeneity of the overall model
   also hold out whole studies.
 - *What-if intervals*: a cluster bootstrap of studies for an approximate CI
   (Field & Welsh, 2007; it reflects refitting variability, not the smoothing
-  bias of trees), and the CV+ prediction interval (Barber et al., 2021) with
+  bias of trees; in simulation with 40 studies the 95% CI covered the true
+  mean effect 88–95% of the time for the tree models, so read it as roughly
+  a 90% interval), and the CV+ prediction interval (Barber et al., 2021) with
   whole studies held out and each study weighted once (Dunn et al., 2023).
   The worst-case coverage of K-fold CV+ is 1 − 2α − min{2(1 − 1/K)/(m/K + 1),
   (1 − K/m)/(K + 1)} (about 75% at m = 40, K = 5, α = 0.05), not 1 − 2α;
@@ -1219,7 +1222,8 @@ datasets each:
   the study, holding out whole studies gave R² −0.13, while row-wise folds
   gave +0.24, the optimism that the leakage check shows.
 - *Lead rule*: with no moderator effect at all, the rule flagged a lead in
-  5% of datasets (1 of 20; 6 of 60 in a longer run), against 15% when the
+  5% of datasets (1 of 20; 6 of 60 in a longer run; 7.5%, 15 of 200, on
+  fresh seeds in Validation 29b), against 15% when the
   R² of a single split was the gate and 90–95% for the earlier rule (any
   positive mean importance). Fewer false leads, but not none: a lead is
   still only a lead.
@@ -1435,7 +1439,13 @@ pairs; the coverage of the CV+ prediction interval on new studies; and folds
 that hold out whole studies, against the leakage of row-wise folds; and how
 rarely Step 16's lead rule flags a moderator when no moderator has an
 effect. It needs the Step 16 cell to have been run (not used) and takes
-about 10 min, with a time budget (`V29_MAX_MINUTES`).
+about 10 min, with a time budget (`V29_MAX_MINUTES`). If the budget stops it
+before a graded check has 5 replicates, that check is shown as
+**INCOMPLETE** (neither passed nor failed) and the summary lists Validation
+29 as INCOMPLETE, not PASS; its summary line gives the run time and the
+replicates done per part. **Validation 29b** (long, opt-in, off by default;
+hours) measures the coverage of the What-if confidence interval and checks
+the lead rule on 200 fresh null datasets; it is not part of the summary.
 
 The summary cell exports the results, with package versions, to
 `cometa_validation_results.json`.
