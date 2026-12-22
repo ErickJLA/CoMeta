@@ -1236,7 +1236,11 @@ datasets each:
   still only a lead. These figures are for 40 studies. With fewer studies
   the rule gives more false leads (Validation 29c: 12% with 30 studies, 14%
   with 20 and 18.5% with 15), so leads from a small meta-analysis are
-  weaker still.
+  weaker still. Below 40 studies a caution next to the leads quotes the
+  rate measured at the simulated number of studies nearest to yours, and a
+  matching caution accompanies the Step 16b verdict "the primary tree model
+  predicts better" (wrong in 7.5–16.5% of simulated datasets with no
+  moderator effect, at 15–30 studies).
 
 ### References
 

@@ -32,6 +32,17 @@ All notable changes to CoMeta will be documented in this file.
   75.5–89% at 15 studies); the verdict "the primary tree model predicts
   better" was wrong on 7.5–9.5% of null datasets at 20–40 studies and 16.5%
   at 15. No method, threshold or default was changed.
+- Cautions below 40 studies: next to Step 16's leads (dashboard, Detailed
+  Statistics, Results text and the post hoc note of Steps 9, 12 and 14) and
+  next to the Step 16b verdict "the primary tree model predicts better"
+  (dashboard, Detailed Statistics, Results text), each quoting the
+  false-positive rate measured in Validations 29b and 29c at the simulated
+  number of studies nearest to the user's. Cell 1b: `ML_SMALL_STUDY_RATES`,
+  `ml_lead_caution` and `ml_verdict_caution`.
+- **Validation 29d (long, opt-in)**: compares two stricter gates for the
+  lead rule (R² > 0 in at least 4 of 5 repeats; a gate calibrated against
+  19 simulations of the intercept-only three-level model) at 15–40 studies,
+  with its decision rule fixed before the run. The app's rule is unchanged.
 - Validation 29: a graded check with fewer than 5 replicates (time budget)
   is **INCOMPLETE** instead of INFO, and never counts as a pass; the
   validation summary lists Validation 29 as INCOMPLETE. The summary line

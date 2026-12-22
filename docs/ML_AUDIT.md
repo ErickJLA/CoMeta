@@ -408,6 +408,18 @@ fewer studies the cross-validated R² is noisier, so on pure noise it lands
 above 0 more often. The rule was not changed after this result; the
 cautions are in 3.5, and possible fixes in 6.6 (item 1).
 
+**Two stricter gates under test** (Validation 29d, 4.1; the app is
+unchanged). (b) the R² is > 0 in at least 4 of the 5 repeats, instead of a
+mean > 0; (e) a calibrated gate: the intercept-only three-level model is
+fitted by REML, 19 null datasets are simulated from it with the observed
+moderators, study structure and v, and the gate passes only if the observed
+R² exceeds all 19 (a Monte Carlo test at the 5% level). Decision rule,
+written before the run: a gate is eligible if its null rate is ≤ 0.10 with
+an exact upper bound ≤ 0.15 at every m ∈ {15, 20, 30, 40}; among eligible
+gates the one with the highest power for dose as a lead at m = 20 is
+proposed (ties: (b), the cheaper one); it is not adopted without the
+maintainer's agreement.
+
 If a tested moderator is a lead, a warning box says the test is post hoc and
 its p-values optimistic. It also names the interaction when both of its
 members are being tested. The flag is a display only:
@@ -568,9 +580,9 @@ intervals in 4.1):
 | 20, missing values | 0.180 | 0.210 | 0.785 | 0.730–0.905 |
 | 40, missing values | 0.090 | 0.095 | 0.880 | 0.850–0.920 |
 
-What this means for the guardrails (documented here; the app's messages
-were **not** changed after this result, and changing them is a decision for
-the maintainer):
+What this means for the guardrails (the app's messages were not changed
+after this result alone; the maintainer then asked for the two cautions
+below, and for a comparison of stricter gates, 2.5):
 - The table above them stops warning at 30 studies, but at 30 studies the
   lead rule still gives a false lead in 12% of null datasets (above its 10%
   bar), and at 15–20 studies in 14–19%. Leads from fewer than 40 studies
@@ -585,6 +597,32 @@ the maintainer):
 - The What-if confidence interval covers less with fewer studies, for every
   model (3.6); the card gives the coverage at the simulated number of
   studies nearest to the user's.
+
+**Cautions below 40 studies** (added at the maintainer's request after
+Validation 29c; text only, no rule or threshold changed). Both use the
+mapping of the What-if card: the simulated number of studies (15, 20, 30,
+40) nearest to the user's, ties to the smaller (`ml_whatif_ci_coverage_studies`),
+and quote a fixed table (`ML_SMALL_STUDY_RATES`, Cell 1b) copied from the
+tables above, not recomputed.
+- *Leads* (`ml_lead_caution`; shown when there is at least one lead and
+  fewer than 40 studies, counted as Step 16's studies, or effect sizes
+  without a study column): "With fewer than 40 studies the leads are
+  weaker. In simulations with k studies and no moderator effect at all, the
+  rule flagged a false lead in r of datasets, above the 10% it was designed
+  for (7.5% with 40 studies)", with r = 18.5%, 14%, 12% at k = 15, 20, 30;
+  at k = 40 (36–39 studies) it quotes 7.5% and says the rate rises with
+  fewer studies. Below 15 it adds that the rate is likely higher still. It
+  appears on the Step 16 dashboard (card 4), in its Detailed Statistics and
+  Results text, and in the post hoc note of Steps 9, 12 and 14.
+- *Verdict "trees"* (`ml_verdict_caution`; shown when the verdict is that
+  the primary tree model predicts better and the benchmark compared fewer
+  than 40 complete studies): "With fewer than 40 studies this verdict is
+  less reliable. In simulations with k studies and no moderator effect at
+  all, the benchmark said that the primary tree model predicts better in r
+  of datasets", with r = 16.5%, 7.5%, 9% at k = 15, 20, 30, and 9.5% at
+  k = 40, which was measured only with missing moderator values (the text
+  says so). It appears on the Step 16b dashboard, in its Detailed
+  Statistics and in its Results text.
 
 ### 3.6 What-if predictions
 
@@ -1030,11 +1068,11 @@ Results (exact 95% intervals in brackets):
 
 ### 4.2 Unit tests (Validation 11, pytest)
 
-The filter `-k "ml_ and not spline"` selects 25 tests, but 3 of them are
+The filter `-k "ml_ and not spline"` selects 26 tests, but 3 of them are
 REML/ML *estimator* tests whose names contain "ml_"
 (`test_reml_estimator_zero_heterogeneity`,
 `test_reml_estimator_positive_heterogeneity`, `test_ml_underestimates_reml`).
-The machine-learning tests number **22**:
+The machine-learning tests number **23**:
 
 1. `round_sig_keeps_special_values`: 4-digit rounding is exact; 0 and NaN are
    kept; 1e-14 relative noise is removed.
@@ -1120,6 +1158,16 @@ The machine-learning tests number **22**:
     when Step 16b has been run in the session, on the card itself: shown for
     `mv` with a `'trees'` verdict, not shown with a `'linear'` verdict or for
     the forest.
+23. `small_study_cautions_on_leads_and_verdict`: the lead caution quotes
+    18.5%, 14%, 12% and 7.5% at 15, 22, 30 and 38 studies (naming the
+    nearest simulated number, "likely higher still" below 15) and is empty
+    at 40 or more; the verdict caution quotes 16.5%, 7.5% and 9% and says
+    "missing moderator values" for the 40-study rate, only for a `'trees'`
+    verdict below 40; with Steps 16 and 16b run in the session, the Step 16
+    dashboard and Detailed Statistics show the lead caution at 20 studies
+    and not at 45, and the Step 16b dashboard shows the verdict caution for
+    a `'trees'` verdict at 20 studies, not at 45 and not for a `'linear'`
+    verdict.
 
 Steps 16 and 16b also have end-to-end checks (UI driver scripts) outside the
 notebook (among them: the What-if default is the primary model, and a
@@ -1300,7 +1348,11 @@ tuning in a session where it is unavailable stops with a note.
     before the run, all three under-cover (below 0.90 at one or more
     scenarios). Candidate fixes for 1.2.0, each to be checked by the same
     cell before adoption: a bias-corrected (BCa) or studentised bootstrap,
-    more trees per refit, or a calibration factor. The card, the Detailed
+    more trees per refit, or a calibration factor; and, for the
+    meta-regression, the model-based interval from the REML fit (the
+    prediction's standard error from the covariance of the fixed effects,
+    optionally with a t or Knapp–Hartung-type adjustment) in place of the
+    bootstrap. The card, the Detailed
     Statistics and the Methods text state the measured coverage (3.6).
     With fewer studies coverage is lower for every model (Validation 29c,
     3.6): 0.755–0.89 for the forest and 0.825–0.86 for the meta-regression
@@ -1351,12 +1403,14 @@ tuning in a session where it is unavailable stops with a note.
    rate is 0.12–0.185 at 15–30 studies, above the 0.10 bar. Possible fixes,
    each to be checked with a rule written before the run and adopted only
    with the maintainer's agreement: (a) a caution on the leads when there
-   are fewer than 40 studies, quoting the measured rate; (b) a stricter
+   are fewer than 40 studies, quoting the measured rate (done, 3.5, with a
+   matching caution on the "trees" verdict); (b) a stricter
    gate, such as a gate R² above a small positive margin, or above 0 in at
    least 4 of the 5 repeats, instead of a mean above 0; (c) more repeats in
    the gate, which make the mean steadier; (d) no leads below a minimum
    number of studies. (b) and (c) cost power, which Validation 29c measured
-   at 1.00 for the threshold truth, so there is room.
+   at 1.00 for the threshold truth, so there is room. (b) and a calibrated
+   gate (e) are being compared in Validation 29d (2.5, 4.1).
 2. Add an uncertainty statement for R² and ΔR². A study-level bootstrap of
    the out-of-fold losses is cheap, but it keeps the fitted models fixed, so
    it ignores the variability of refitting and may understate the
