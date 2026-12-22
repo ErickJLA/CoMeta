@@ -602,9 +602,38 @@ By the rule, all three models **under-cover**, for different reasons:
 - `xgb` is near nominal on the threshold truth (0.91–0.95) and below 0.90
   at one scenario of the linear truth (0.885 ± 0.023).
 
+The rule is strict. With a Monte Carlo SE of about 0.02 per cell, a method
+whose true coverage is 0.92 falls below 0.90 in a given cell with
+probability 0.12 (binomial, 200 datasets), so in at least one of a model's 5
+cells per truth with probability 0.48, and of its 10 cells with probability
+0.73. XGBoost's single 0.885 is therefore weak evidence of under-coverage;
+the forest's two cells below 0.90, and its 10 of 10 cells below 0.95, are
+stronger.
+
 The interval is therefore labelled correctly as approximate: for the tree
 models, read a nominal 95% interval as roughly a 90% interval at 40 studies.
 The interval method was not changed after this result (see 6.4, item 18).
+
+**What the user sees** (added after Validation 29b; text only, the interval
+is unchanged):
+- *Measured coverage.* Next to the confidence interval, the card, the
+  Detailed Statistics (one row per model used) and the Methods text give
+  the coverage measured for the chosen model, from a fixed table
+  (`ML_WHATIF_CI_COVERAGE`, Cell 1b) copied from the table above, not
+  recomputed: meta-forest 87.5–92.5%, boosted trees 88.5–95%,
+  meta-regression 90.5–94% when its linear form was right and as little as
+  3% next to a step. For the tuned boosted trees it says that coverage was
+  not measured; for a level other than 95%, that it was measured only for
+  95%. Each adds that coverage with fewer studies is not yet known
+  (`ml_whatif_ci_coverage_text`).
+- *Meta-regression against the verdict.* When a scenario uses `mv` and the
+  benchmark verdict is that the primary tree model predicts better
+  (`bench_verdict` tone `'trees'`), the card shows a caution ("Linear form in
+  doubt"): the intervals assume the linear form is right, the benchmark
+  suggests it may not be, and near a step its confidence interval covered
+  as little as 3%. The Detailed Statistics add a row, and the Methods text a
+  sentence (`ml_whatif_mv_caution`). With any other verdict, or any other
+  model, there is no caution.
 
 **Prediction interval** (`ml_cv_plus_interval`; CV+ of Barber et al. 2021,
 grouped as in Dunn et al. 2023):
@@ -831,11 +860,11 @@ rules are written in the cell and were committed before the first run.
 
 ### 4.2 Unit tests (Validation 11, pytest)
 
-The filter `-k "ml_ and not spline"` selects 24 tests, but 3 of them are
+The filter `-k "ml_ and not spline"` selects 25 tests, but 3 of them are
 REML/ML *estimator* tests whose names contain "ml_"
 (`test_reml_estimator_zero_heterogeneity`,
 `test_reml_estimator_positive_heterogeneity`, `test_ml_underestimates_reml`).
-The machine-learning tests number **21**:
+The machine-learning tests number **22**:
 
 1. `round_sig_keeps_special_values`: 4-digit rounding is exact; 0 and NaN are
    kept; 1e-14 relative noise is removed.
@@ -902,13 +931,20 @@ The machine-learning tests number **21**:
 20. `forest_cv_r2_averages_repeated_study_splits`: the lead-gate R² stores
     one R² per repeat and their mean; a clear step gives R² > 0.5; the same
     seed repeats exactly and another seed gives other splits.
-
 21. `forest_one_r2_decides_leads_and_cautions`: with a single-split R² > 0
     and a repeated-split R² ≤ 0, there are no leads and the caution
     applies; in the reverse case, leads and no caution; the fallback order
     for old results (single split, then out-of-bag); and, when Step 16 has
     been run in the session, that the dashboard text and `mf_leads` agree
     in both cases.
+22. `whatif_coverage_text_and_mv_caution`: the measured-coverage sentence
+    for each model (87.5–92.5% forest, 88.5–95% boosted trees, 90.5–94% and
+    3% meta-regression; "not been measured" for the tuned trees; "only for
+    the 95% interval" at another level; "not yet known" at fewer studies);
+    the meta-regression caution only for `mv` with a `'trees'` verdict; and,
+    when Step 16b has been run in the session, on the card itself: shown for
+    `mv` with a `'trees'` verdict, not shown with a `'linear'` verdict or for
+    the forest.
 
 Steps 16 and 16b also have end-to-end checks (UI driver scripts) outside the
 notebook (among them: the What-if default is the primary model, and a
@@ -1087,15 +1123,14 @@ tuning in a session where it is unavailable stops with a note.
     before the run, all three under-cover (below 0.90 at one or more
     scenarios). Candidate fixes for 1.2.0, each to be checked by the same
     cell before adoption: a bias-corrected (BCa) or studentised bootstrap,
-    more trees per refit, or a calibration factor; the card could also
-    state the measured coverage.
+    more trees per refit, or a calibration factor. The card, the Detailed
+    Statistics and the Methods text state the measured coverage (3.6).
     - Percentile intervals with B = 100–500.
     - It reflects refitting variability, not the smoothing bias of trees.
     - Forest refits use 100 trees, which adds Monte Carlo noise and widens
       the CI slightly.
     - Failed resamples are dropped, which could bias the CI if failures are
       systematic (they are counted and shown).
-    - There is no bias correction (no BCa).
 19. **Gower threshold.** The 0.10 threshold and the minimum of 3 studies are
     conventions. With many moderators an average distance of 0.10 is strict;
     with one moderator it is loose. All moderators weigh the same, and a
@@ -1188,9 +1223,13 @@ README §5.
 
 - Bates, S., Hastie, T., & Tibshirani, R. (2021). Cross-validation: what
   does it estimate and how well does it do it? arXiv.
-  https://doi.org/10.48550/arxiv.2104.00673 (published in the *Journal of
-  the American Statistical Association*, 2024,
-  https://doi.org/10.1080/01621459.2023.2197686)
+  https://doi.org/10.48550/arxiv.2104.00673. Published as: Bates, S.,
+  Hastie, T., & Tibshirani, R. (2024). Cross-validation: what does it
+  estimate and how well does it do it? *Journal of the American Statistical
+  Association*, 119(546), 1434–1445.
+  https://doi.org/10.1080/01621459.2023.2197686 (online 15 May 2023;
+  details checked against the publisher's Crossref record and PubMed
+  Central, PMC11412612).
 
 - Hooker, G., Mentch, L., & Zhou, S. (2021). Unrestricted permutation forces
   extrapolation: variable importance requires at least one more model, or

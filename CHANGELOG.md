@@ -24,6 +24,18 @@ All notable changes to CoMeta will be documented in this file.
   is **INCOMPLETE** instead of INFO, and never counts as a pass; the
   validation summary lists Validation 29 as INCOMPLETE. The summary line
   gives the run time and the replicates completed per part.
+- Step 16b What-if: next to the confidence interval, the card, the Detailed
+  Statistics and the Methods text give the coverage measured in Validation
+  29b with 40 studies for the chosen model (meta-forest 87.5–92.5%, boosted
+  trees 88.5–95%, meta-regression 90.5–94% when its linear form is right and
+  as little as 3% next to a step; not measured for the tuned boosted trees),
+  and say that coverage with fewer studies is not yet known.
+- Step 16b What-if: a caution ("Linear form in doubt") on the card, in the
+  Detailed Statistics and in the Methods text when a scenario uses the
+  meta-regression although the benchmark verdict is that the primary tree
+  model predicts better.
+- Cell 1b: `ML_WHATIF_CI_COVERAGE`, `ml_whatif_ci_coverage_text` and
+  `ml_whatif_mv_caution`.
 - Cell 1b: `ml_forest_gate_r2` and `ml_forest_r2_positive`: the one R² that
   decides Step 16's leads and its "may describe noise" cautions.
 - Step 16b: a **Seed** field (default 42) for the folds and models. The seed

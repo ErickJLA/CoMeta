@@ -773,7 +773,13 @@ are no better than the overall mean. Each prediction comes with:
   refitted on 100, 200 or 500 resamples of whole studies; meta-forests with
   100 trees each): how much the model's average for such a study changes
   when it is refitted. It does not correct for the smoothing bias of trees,
-  which pull predictions at extreme values toward the middle;
+  which pull predictions at extreme values toward the middle. The card gives
+  its coverage measured in simulation with 40 studies for the chosen model
+  (about 88–93% for the meta-forest at a nominal 95%); coverage with fewer
+  studies is not yet known. If you choose the meta-regression although the
+  benchmark found that the primary tree model predicts better, a caution
+  says that its intervals assume a linear form that the benchmark puts in
+  doubt;
 - a **prediction interval** from grouped CV+ (Barber et al. 2021): where the
   effect size of one new study like this should fall, with its own deviation
   and sampling error. Whole studies are held out and each study counts once
