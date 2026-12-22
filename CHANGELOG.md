@@ -20,6 +20,18 @@ All notable changes to CoMeta will be documented in this file.
   the 95% What-if confidence interval under-covers (meta-forest 87.5–92.5%,
   boosted trees 88.5–95%, meta-regression far below nominal when its linear
   form is wrong). The interval method is unchanged.
+- **Validation 29c (long, opt-in)**, a new cell after Validation 29b, off by
+  default (about 37 CPU-hours). It repeats the key checks with 15, 20 and 30
+  studies, and with missing moderator values (MCAR) at 20 and 40 studies;
+  rules and seeds were fixed in the cell before the first run. Results
+  (docs/ML_AUDIT.md 2.5, 3.5, 3.6, 4.1): the lead rule gives more false
+  leads with fewer studies (18.5% at 15, 14% at 20, 12% at 30; 9% at 40 with
+  missing values), failing its 10% bar below 40 studies; the CV+ prediction
+  interval keeps 97–99% coverage everywhere; the What-if confidence
+  interval covers less with fewer studies for every model (meta-forest
+  75.5–89% at 15 studies); the verdict "the primary tree model predicts
+  better" was wrong on 7.5–9.5% of null datasets at 20–40 studies and 16.5%
+  at 15. No method, threshold or default was changed.
 - Validation 29: a graded check with fewer than 5 replicates (time budget)
   is **INCOMPLETE** instead of INFO, and never counts as a pass; the
   validation summary lists Validation 29 as INCOMPLETE. The summary line
@@ -28,8 +40,10 @@ All notable changes to CoMeta will be documented in this file.
   Statistics and the Methods text give the coverage measured in Validation
   29b with 40 studies for the chosen model (meta-forest 87.5–92.5%, boosted
   trees 88.5–95%, meta-regression 90.5–94% when its linear form is right and
-  as little as 3% next to a step; not measured for the tuned boosted trees),
-  and say that coverage with fewer studies is not yet known.
+  as little as 3% next to a step; not measured for the tuned boosted trees).
+  After Validation 29c, the coverage quoted is the one at the simulated
+  number of studies (15, 20, 30 or 40) nearest to the number of complete
+  studies (`ml_whatif_ci_coverage_studies`).
 - Step 16b What-if: a caution ("Linear form in doubt") on the card, in the
   Detailed Statistics and in the Methods text when a scenario uses the
   meta-regression although the benchmark verdict is that the primary tree

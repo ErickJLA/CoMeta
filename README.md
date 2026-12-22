@@ -774,9 +774,10 @@ are no better than the overall mean. Each prediction comes with:
   100 trees each): how much the model's average for such a study changes
   when it is refitted. It does not correct for the smoothing bias of trees,
   which pull predictions at extreme values toward the middle. The card gives
-  its coverage measured in simulation with 40 studies for the chosen model
-  (about 88–93% for the meta-forest at a nominal 95%); coverage with fewer
-  studies is not yet known. If you choose the meta-regression although the
+  its coverage measured in simulation for the chosen model, at the simulated
+  number of studies (15, 20, 30 or 40) nearest to yours: for the meta-forest
+  at a nominal 95%, about 88–93% with 40 studies and 76–89% with 15. If you
+  choose the meta-regression although the
   benchmark found that the primary tree model predicts better, a caution
   says that its intervals assume a linear form that the benchmark puts in
   doubt;
@@ -1232,7 +1233,10 @@ datasets each:
   fresh seeds in Validation 29b), against 15% when the
   R² of a single split was the gate and 90–95% for the earlier rule (any
   positive mean importance). Fewer false leads, but not none: a lead is
-  still only a lead.
+  still only a lead. These figures are for 40 studies. With fewer studies
+  the rule gives more false leads (Validation 29c: 12% with 30 studies, 14%
+  with 20 and 18.5% with 15), so leads from a small meta-analysis are
+  weaker still.
 
 ### References
 
@@ -1451,7 +1455,9 @@ before a graded check has 5 replicates, that check is shown as
 29 as INCOMPLETE, not PASS; its summary line gives the run time and the
 replicates done per part. **Validation 29b** (long, opt-in, off by default;
 hours) measures the coverage of the What-if confidence interval and checks
-the lead rule on 200 fresh null datasets; it is not part of the summary.
+the lead rule on 200 fresh null datasets; **Validation 29c** (also opt-in;
+about 37 CPU-hours) repeats the key checks with 15, 20 and 30 studies and
+with missing moderator values. Neither is part of the summary.
 
 The summary cell exports the results, with package versions, to
 `cometa_validation_results.json`.

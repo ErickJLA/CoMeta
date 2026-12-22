@@ -387,6 +387,27 @@ out moderators that help only in some folds. The rule therefore says "the
 forest as a whole predicts held-out studies, and this moderator helps
 consistently"; it does not test any single moderator.
 
+**With fewer studies the rule lets through more false leads** (Validation
+29c, 4.1; the decision rule, written before the run, is the one of
+Validation 29b: it holds if the share of null datasets with any lead is
+≤ 0.10 and the upper end of its exact 95% interval ≤ 0.15). It holds only at
+40 studies:
+
+| Studies | Null datasets with a lead | Exact 95% interval | Gate R² > 0 | Rule |
+|---|---|---|---|---|
+| 15 | 37 of 200 = 0.185 | 0.134–0.246 | 43 | does not hold |
+| 20 | 28 of 200 = 0.140 | 0.095–0.196 | 28 | does not hold |
+| 30 | 24 of 200 = 0.120 | 0.078–0.173 | 24 | does not hold |
+| 20, missing values | 36 of 200 = 0.180 | 0.129–0.240 | 38 | does not hold |
+| 40, missing values | 18 of 200 = 0.090 | 0.054–0.139 | 18 | holds |
+| 40 (Validation 29b) | 15 of 200 = 0.075 | 0.043–0.121 | 15 | holds |
+
+Again every false lead came from a dataset whose gate R² was > 0, and the
+fold condition removed false leads only at 15 studies (6 of the 43). With
+fewer studies the cross-validated R² is noisier, so on pure noise it lands
+above 0 more often. The rule was not changed after this result; the
+cautions are in 3.5, and possible fixes in 6.6 (item 1).
+
 If a tested moderator is a lead, a warning box says the test is post hoc and
 its p-values optimistic. It also names the interaction when both of its
 members are being tested. The flag is a display only:
@@ -534,6 +555,37 @@ made. The repeat counts are not a significance test (see 6.3). (Changed in
 Other warnings: moderators constant within studies, rows dropped for missing
 moderators, and the meta-regression fold log.
 
+**Measured behaviour by number of studies** (Validations 29b and 29c, 4.1;
+200 datasets per cell, every moderator observed unless stated; exact 95%
+intervals in 4.1):
+
+| Studies | Step 16: false-lead rate (no effect) | Verdict "trees" with no effect | Verdict "trees" on a threshold | Forest CI coverage (nominal 95%) |
+|---|---|---|---|---|
+| 15 | 0.185 | 0.165 | 0.880 | 0.755–0.890 |
+| 20 | 0.140 | 0.075 | 0.900 | 0.800–0.935 |
+| 30 | 0.120 | 0.090 | 0.950 | 0.835–0.935 |
+| 40 | 0.075 | not measured | not measured | 0.875–0.925 |
+| 20, missing values | 0.180 | 0.210 | 0.785 | 0.730–0.905 |
+| 40, missing values | 0.090 | 0.095 | 0.880 | 0.850–0.920 |
+
+What this means for the guardrails (documented here; the app's messages
+were **not** changed after this result, and changing them is a decision for
+the maintainer):
+- The table above them stops warning at 30 studies, but at 30 studies the
+  lead rule still gives a false lead in 12% of null datasets (above its 10%
+  bar), and at 15–20 studies in 14–19%. Leads from fewer than 40 studies
+  should be read as weaker than the 7.5% figure quoted for 40 studies.
+- The verdict "the primary tree model predicts better" was false in 7.5–9.5%
+  of null datasets at 20–40 studies, and in 16.5% at 15 studies and 21% at
+  20 studies with missing values (where the benchmark keeps only the
+  complete rows: on average 12.5 of 20 studies).
+- Missing moderator values cost Step 16b most: with 20% of studies missing
+  ph, 20% missing site and 10% of rows missing dose, the benchmark lost on
+  average 43% of the rows (7.5 of 20 studies; 14.8 of 40).
+- The What-if confidence interval covers less with fewer studies, for every
+  model (3.6); the card gives the coverage at the simulated number of
+  studies nearest to the user's.
+
 ### 3.6 What-if predictions
 
 **Data.** The same complete rows and weights as the benchmark (with the
@@ -614,24 +666,70 @@ The interval is therefore labelled correctly as approximate: for the tree
 models, read a nominal 95% interval as roughly a 90% interval at 40 studies.
 The interval method was not changed after this result (see 6.4, item 18).
 
+**Coverage with fewer studies** (Validation 29c, opt-in long cell, 4.1; the
+same design, interval and scenarios with 15, 20 and 30 studies, 200 datasets
+per truth on fresh seeds; reporting rule written before the run: the range
+per model and number of studies is reported, and replaces the sentence
+"coverage with fewer studies is not yet known" on the card). Lowest to
+highest coverage over the five scenarios:
+
+| Studies | Truth | mv | forest | xgb |
+|---|---|---|---|---|
+| 15 | linear | 0.825–0.860 | 0.805–0.890 | 0.870–0.915 |
+| 15 | threshold | 0.300–0.830 | 0.755–0.890 | 0.865–0.930 |
+| 20 | linear | 0.855–0.925 | 0.805–0.935 | 0.895–0.935 |
+| 20 | threshold | 0.205–0.850 | 0.800–0.900 | 0.890–0.960 |
+| 30 | linear | 0.870–0.940 | 0.890–0.935 | 0.915–0.955 |
+| 30 | threshold | 0.120–0.825 | 0.835–0.915 | 0.890–0.940 |
+| 40 (29b) | linear | 0.905–0.940 | 0.900–0.920 | 0.885–0.935 |
+| 40 (29b) | threshold | 0.030–0.800 | 0.875–0.925 | 0.910–0.950 |
+| 20, missing values | linear | 0.840–0.875 | 0.815–0.905 | 0.885–0.940 |
+| 20, missing values | threshold | 0.280–0.835 | 0.730–0.885 | 0.835–0.960 |
+| 40, missing values | linear | 0.895–0.925 | 0.855–0.920 | 0.910–0.925 |
+| 40, missing values | threshold | 0.085–0.810 | 0.850–0.905 | 0.905–0.955 |
+
+Reading: coverage falls as the number of studies falls, for every model.
+Even the meta-regression, on the truth where its linear form is right,
+covers only 0.825–0.86 with 15 studies: a percentile bootstrap that
+resamples few clusters gives intervals that are too narrow, apart from any
+smoothing bias. The boosted trees stay closest to nominal (0.865 or more
+everywhere with complete data; their intervals are also the widest). The
+forest falls to 0.755 at 15 studies next to the step. Next to the step the
+meta-regression's coverage *rises* as studies fall (0.03 at 40, 0.30 at
+15), because its intervals widen, not because it fits better. With missing
+values the intervals use only the complete rows (on average 15.7 of 20
+studies and 31.4 of 40), and coverage is close to that of complete data with
+the same number of studies. No interval method was changed after this
+result.
+
 **What the user sees** (added after Validation 29b; text only, the interval
 is unchanged):
 - *Measured coverage.* Next to the confidence interval, the card, the
   Detailed Statistics (one row per model used) and the Methods text give
   the coverage measured for the chosen model, from a fixed table
-  (`ML_WHATIF_CI_COVERAGE`, Cell 1b) copied from the table above, not
-  recomputed: meta-forest 87.5–92.5%, boosted trees 88.5–95%,
-  meta-regression 90.5–94% when its linear form was right and as little as
-  3% next to a step. For the tuned boosted trees it says that coverage was
-  not measured; for a level other than 95%, that it was measured only for
-  95%. Each adds that coverage with fewer studies is not yet known
-  (`ml_whatif_ci_coverage_text`).
+  (`ML_WHATIF_CI_COVERAGE`, Cell 1b) copied from the two tables above (the
+  complete-data rows), not recomputed. The table used is the one for the
+  simulated number of studies (15, 20, 30 or 40) nearest to the number of
+  complete studies the What-if models were fitted on; a tie goes to the
+  smaller number, the more cautious one (`ml_whatif_ci_coverage_studies`).
+  The text names that number when it differs from the user's, says
+  "coverage is likely lower still" below 15 studies and "more than 40
+  studies were not simulated" above 40. At 40 studies: meta-forest
+  87.5–92.5%, boosted trees 88.5–95%, meta-regression 90.5–94% when its
+  linear form was right and as little as 3% next to a step. For the tuned
+  boosted trees it says that coverage was not measured; for a level other
+  than 95%, that it was measured only for 95%
+  (`ml_whatif_ci_coverage_text`). (After Validation 29b the text said that
+  coverage with fewer studies was not yet known; Validation 29c replaced
+  that sentence.)
 - *Meta-regression against the verdict.* When a scenario uses `mv` and the
   benchmark verdict is that the primary tree model predicts better
   (`bench_verdict` tone `'trees'`), the card shows a caution ("Linear form in
   doubt"): the intervals assume the linear form is right, the benchmark
   suggests it may not be, and near a step its confidence interval covered
-  as little as 3%. The Detailed Statistics add a row, and the Methods text a
+  as little as 3% (the lowest value at the nearest simulated number of
+  studies: 30% at 15, 21% at 20, 12% at 30). The Detailed Statistics add a
+  row, and the Methods text a
   sentence (`ml_whatif_mv_caution`). With any other verdict, or any other
   model, there is no caution.
 
@@ -858,6 +956,78 @@ rules are written in the cell and were committed before the first run.
    0.0015–0.116). Pooled with the earlier 80 replicates (7 of 80): 22 of
    280 = 0.079 (exact 95% interval 0.050–0.117).
 
+**Validation 29c (long, opt-in; the cell after Validation 29b).** Off by
+default and not part of the validation summary. It repeats the key checks
+with fewer studies and with missing moderator values. Its design, its
+reporting and decision rules and its seeds are written in the cell, and
+were committed (commit `ac770d4`) before the first run.
+- *Conditions:* 15, 20 and 30 studies with every moderator observed; 20
+  studies with missing values (the same datasets as the 20-study condition,
+  so the losses are paired); 40 studies with missing values. Missing values
+  are missing completely at random, on their own seed: ph in 20% of the
+  studies, site in another random 20% of the studies, dose in 10% of the
+  effect sizes. Step 16 keeps every row (median, or the level 'Missing';
+  2.1); Step 16b and the What-if intervals use the complete rows.
+- *Measures (200 datasets each unless stated):* the lead rule with no
+  moderator effect; dose a lead AND the top mean |SHAP| on the threshold
+  truth; dose × ph highlighted on the interaction truth of part B (100
+  datasets); grouped CV+ prediction-interval coverage over 400 new studies
+  and What-if confidence-interval coverage at the five scenarios, for `mv`,
+  `forest` and `xgb`, on the linear and threshold truths of part C; the
+  benchmark verdict (5 repeats, primary model `forest`) on the threshold and
+  null datasets.
+- *Rules:* every result INFO, with exact or Monte Carlo intervals; the lead
+  rule holds if the rate is ≤ 0.10 and the exact upper end ≤ 0.15; the
+  prediction interval holds if the mean coverage is ≥ 0.92 for every model
+  and truth; the confidence-interval range per model replaces the "not yet
+  known" sentence on the card; the false-positive rate of the verdict on the
+  null data is reported.
+- *Seeds:* data seed = condition base + measure offset + replicate (0–199);
+  bases 300000 (15), 310000 (20, and 20 with missing values), 320000 (30),
+  340000 (40 with missing values); offsets 0 (null), 1000 (threshold), 2000
+  (interaction), 3000/4000 (prediction interval, linear/threshold),
+  5000/6000 (confidence interval, linear/threshold); missing-value patterns
+  on data seed + 500000. No earlier run used any of them. A smoke test used
+  a separate block (349000) and is not part of the results.
+- *Run time:* 36.6 CPU-hours, 9 h 15 min on 4 processes (6,500 tasks; each
+  task depends only on its own seeds, and the cell can split and pool them).
+
+Results (exact 95% intervals in brackets):
+
+| Measure | 15 | 20 | 30 | 20, missing | 40, missing |
+|---|---|---|---|---|---|
+| False leads, no effect (rule ≤ 0.10, upper ≤ 0.15) | 0.185 (0.134–0.246) **fails** | 0.140 (0.095–0.196) **fails** | 0.120 (0.078–0.173) **fails** | 0.180 (0.129–0.240) **fails** | 0.090 (0.054–0.139) holds |
+| Threshold: dose a lead and top mean \|SHAP\| | 1.00 (0.982–1) | 1.00 | 1.00 | 1.00 | 1.00 |
+| Interaction 0.4: dose × ph highlighted (100) | 0.47 (0.37–0.57) | 0.63 (0.53–0.72) | 0.88 (0.80–0.94) | 0.16 (0.09–0.25) | 0.52 (0.42–0.62) |
+| Prediction interval: lowest mean coverage (rule ≥ 0.92) | 0.980 holds (capped) | 0.985 holds | 0.975 holds | 0.980 holds (capped) | 0.974 holds |
+| Verdict "trees", no effect | 0.165 (0.116–0.224) | 0.075 (0.043–0.121) | 0.090 (0.054–0.139) | 0.210 (0.156–0.273) | 0.095 (0.058–0.144) |
+| Verdict "trees", threshold | 0.880 | 0.900 | 0.950 | 0.785 | 0.880 |
+
+- *Verdict distributions* (none / linear / trees / unclear), no effect:
+  15: 154/12/33/1; 20: 174/10/15/1; 30: 169/12/18/1; 20 missing:
+  148/9/42/1; 40 missing: 154/24/19/3. Threshold truth: 15: 0/23/176/1;
+  20: 0/16/180/4; 30: 0/10/190/0; 20 missing: 1/35/157/7; 40 missing:
+  0/21/176/3.
+- *Prediction interval:* mean coverage 0.974–0.990 for every model, truth
+  and condition, so the interval is conservative rather than short. With 15
+  studies, and with 20 studies with missing values (13–16 complete
+  studies), every interval was capped (fewer than 19 studies; the card
+  warns); it still covered about 0.98, but is wide (mean width about 1.0
+  on the effect-size scale, against about 0.85–0.95 at 30–40 studies).
+- *Confidence interval:* table and reading in 3.6.
+- *Complete-case losses* (Step 16b; means per dataset, range in brackets):
+  the benchmark (four moderators) lost 29.7 rows [16–46] and 7.5 studies
+  [6–10] of 20, and 59.2 rows [39–82] and 14.8 studies [11–18] of 40 (43%
+  and 42% of the rows); the What-if intervals (dose and site only) lost 4.3
+  studies [4–7] of 20 and 8.6 [8–12] of 40.
+- *Interaction screen with missing values:* power falls sharply (0.63 →
+  0.16 at 20 studies; 0.52 at 40, against 1.00 in Validation 29 with
+  complete data). Part of this is particular to the design: ph is filled
+  with its median, about 6.5, which is exactly the threshold of the
+  interaction, so the filled-in studies sit on the boundary.
+- *Threshold:* dose was a lead with the top mean |SHAP| in every dataset of
+  every condition.
+
 ### 4.2 Unit tests (Validation 11, pytest)
 
 The filter `-k "ml_ and not spline"` selects 25 tests, but 3 of them are
@@ -940,8 +1110,13 @@ The machine-learning tests number **22**:
 22. `whatif_coverage_text_and_mv_caution`: the measured-coverage sentence
     for each model (87.5–92.5% forest, 88.5–95% boosted trees, 90.5–94% and
     3% meta-regression; "not been measured" for the tuned trees; "only for
-    the 95% interval" at another level; "not yet known" at fewer studies);
-    the meta-regression caution only for `mv` with a `'trees'` verdict; and,
+    the 95% interval" at another level); the nearest simulated number of
+    studies (10, 17, 18, 25, 26, 35, 36, 80 → 15, 15, 20, 20, 30, 30, 40, 40;
+    ties to the smaller), the 15-study range for the forest (75.5–89%), the
+    sentence naming the nearest number, "likely lower still" below 15 and
+    "not simulated" above 40; the meta-regression caution only for `mv`
+    with a `'trees'` verdict, quoting the lowest coverage at the nearest
+    number (12% at 30); and,
     when Step 16b has been run in the session, on the card itself: shown for
     `mv` with a `'trees'` verdict, not shown with a `'linear'` verdict or for
     the forest.
@@ -1115,7 +1290,9 @@ tuning in a session where it is unavailable stops with a note.
     *v*.
 17. **Small numbers of studies.** Below 19 studies (α = 0.05) the PI is
     capped at the extreme values, and nominal coverage is not reached (a
-    warning is shown).
+    warning is shown). In Validation 29c the capped interval still covered
+    about 0.98 of new studies at 15 studies, because the extreme residuals
+    are large; it is wide, not short.
 18. **Bootstrap CI** (labelled approximate since 1.1.0). Measured coverage
     of μ(x) at 40 studies (Validation 29b, 3.6): meta-forest 0.875–0.925,
     boosted trees 0.885–0.95, meta-regression 0.905–0.94 when its linear
@@ -1125,6 +1302,11 @@ tuning in a session where it is unavailable stops with a note.
     cell before adoption: a bias-corrected (BCa) or studentised bootstrap,
     more trees per refit, or a calibration factor. The card, the Detailed
     Statistics and the Methods text state the measured coverage (3.6).
+    With fewer studies coverage is lower for every model (Validation 29c,
+    3.6): 0.755–0.89 for the forest and 0.825–0.86 for the meta-regression
+    on its own linear truth at 15 studies, which points to the small number
+    of clusters in the percentile bootstrap as well as to the smoothing
+    bias.
     - Percentile intervals with B = 100–500.
     - It reflects refitting variability, not the smoothing bias of trees.
     - Forest refits use 100 trees, which adds Monte Carlo noise and widens
@@ -1165,7 +1347,17 @@ tuning in a session where it is unavailable stops with a note.
     missing moderators would test the guardrails more directly.
 
 ### 6.6 Suggested improvements, roughly in order of value
-1. Add an uncertainty statement for R² and ΔR². A study-level bootstrap of
+1. **The lead rule below 40 studies** (Validation 29c, 2.5): its false-lead
+   rate is 0.12–0.185 at 15–30 studies, above the 0.10 bar. Possible fixes,
+   each to be checked with a rule written before the run and adopted only
+   with the maintainer's agreement: (a) a caution on the leads when there
+   are fewer than 40 studies, quoting the measured rate; (b) a stricter
+   gate, such as a gate R² above a small positive margin, or above 0 in at
+   least 4 of the 5 repeats, instead of a mean above 0; (c) more repeats in
+   the gate, which make the mean steadier; (d) no leads below a minimum
+   number of studies. (b) and (c) cost power, which Validation 29c measured
+   at 1.00 for the threshold truth, so there is room.
+2. Add an uncertainty statement for R² and ΔR². A study-level bootstrap of
    the out-of-fold losses is cheap, but it keeps the fitted models fixed, so
    it ignores the variability of refitting and may understate the
    uncertainty. Bates, Hastie & Tibshirani (2021) showed that naive
@@ -1173,35 +1365,38 @@ tuning in a session where it is unavailable stops with a note.
    because the folds share training data, and proposed a nested CV estimate
    of the variance. Whichever is chosen, its coverage should be checked by
    simulation at 20–40 studies before it is adopted.
-2. Drop-one importance (refit without the moderator; 6.2, item 8), planned
+3. Drop-one importance (refit without the moderator; 6.2, item 8), planned
    for 1.2.0, in place of row-wise permutation importance. Study-level
    permutation (shuffle a study-level moderator across studies, not rows) is
    a cheaper option that fixes the estimand but not the extrapolation that
    Hooker et al. (2021) describe.
-3. A full Validation 29 run, plus the fresh-seed null run of Validation 29b,
+4. A full Validation 29 run, plus the fresh-seed null run of Validation 29b,
    with `max_features = 0.5`, with the decision rule written before the run
    (6.2, item 6); and a comparison with Wright & König's (2019) a priori
    ordering of levels (6.2, item 5). Both planned for 1.2.0.
-4. (Done in 1.1.0: one-hot coding.) Compare with a fold-fitted target
+5. (Done in 1.1.0: one-hot coding.) Compare with a fold-fitted target
    encoding for many-level moderators.
-5. Use a fold-specific τ² for the weights.
-6. Use a variance-adaptive (normalised) CV+ interval, or one that adds the
+6. Use a fold-specific τ² for the weights.
+7. Use a variance-adaptive (normalised) CV+ interval, or one that adds the
    new study's *v* explicitly.
-7. Show the gate R² with its range over the repeats next to the leads (the
+8. Show the gate R² with its range over the repeats next to the leads (the
    dashboard and the Results text give the value, not the range), so users
    see how close to 0 it was.
-8. Check the per-study weighting of the grouped CV+ interval against the
+9. Check the per-study weighting of the grouped CV+ interval against the
    hierarchical construction of Lee, Barber & Willett (2026). That would turn
    the assumption in 3.6 into a statement.
-9. A periodic long run of Validation 29 with 200 replicates per graded
+10. A periodic long run of Validation 29 with 200 replicates per graded
    check. With 20 replicates, a rate of 1.00 only shows that the true rate
    is above about 0.83 (one-sided 97.5% exact bound); 200 replicates would
    give the audit firm numbers.
-10. Calibrate the Gower threshold by simulation, or report the distance
+11. Calibrate the Gower threshold by simulation, or report the distance
     itself as a continuous measure.
-11. Extend Validation 29 to 15–20 studies, binary effect sizes, missing
-    moderators and shared controls.
-12. (Done after review: Validation 29b, an opt-in long cell, measures the
+12. Extend Validation 29 to binary effect sizes and shared controls. (Fewer
+    studies and missing moderators: done in Validation 29c, 4.1.) Also
+    still open from that run: an interaction design whose moderator is not
+    filled with a value on its own threshold, and a comparison of median
+    filling with complete-case analysis in Step 16.
+13. (Done after review: Validation 29b, an opt-in long cell, measures the
     coverage of the What-if confidence interval and confirms the lead rule
     on 200 fresh null datasets; see 3.6 and 4.1.)
 
