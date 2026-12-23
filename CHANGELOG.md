@@ -43,6 +43,9 @@ All notable changes to CoMeta will be documented in this file.
   lead rule (R² > 0 in at least 4 of 5 repeats; a gate calibrated against
   19 simulations of the intercept-only three-level model) at 15–40 studies,
   with its decision rule fixed before the run. The app's rule is unchanged.
+  Result (1,600 datasets): the 4-of-5 gate is not eligible (false-lead rate
+  0.145 at 15 studies); the calibrated gate is (0.040–0.065 at every number
+  of studies, power 0.995 at 20) and is proposed, pending a decision.
 - Validation 29: a graded check with fewer than 5 replicates (time budget)
   is **INCOMPLETE** instead of INFO, and never counts as a pass; the
   validation summary lists Validation 29 as INCOMPLETE. The summary line

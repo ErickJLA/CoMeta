@@ -419,6 +419,10 @@ an exact upper bound ≤ 0.15 at every m ∈ {15, 20, 30, 40}; among eligible
 gates the one with the highest power for dose as a lead at m = 20 is
 proposed (ties: (b), the cheaper one); it is not adopted without the
 maintainer's agreement.
+Result (4.1): (b) is not eligible (false-lead rate 0.145 at 15 studies,
+upper bound 0.202); (e) is eligible at every m (0.040–0.065) with power
+0.995 at 20 studies, so the rule proposes (e). Awaiting the maintainer's
+decision; the current gate is still in the app.
 
 If a tested moderator is a lead, a warning box says the test is post hoc and
 its p-values optimistic. It also names the interaction when both of its
@@ -1066,6 +1070,61 @@ Results (exact 95% intervals in brackets):
 - *Threshold:* dose was a lead with the top mean |SHAP| in every dataset of
   every condition.
 
+**Validation 29d (long, opt-in; the cell after Validation 29c).** Off by
+default and not part of the validation summary. It compares two stricter
+lead gates with the current one; the app is unchanged. The design, the
+decision rule and the seeds are written in the cell and were committed
+(commit `819df63`) before the first run.
+- *Gates:* current, the mean of the 5 × 5 repeated-split R² > 0; (b) R² > 0
+  in at least 4 of the 5 repeats; (e) a calibrated gate: the intercept-only
+  three-level model is fitted by REML, null datasets y* = μ̂ + u + e + N(0, v)
+  are simulated with the observed moderators, study structure and v, the
+  weights are recomputed on each, and the gate passes only if the observed
+  mean gate R² exceeds the gate R² of all 19 (a Monte Carlo test at the 5%
+  level; the simulations stop at the first null R² that reaches the
+  observed one, which gives the same decision). Under each gate a lead also
+  needs the existing fold and importance conditions.
+- *Design:* 15, 20, 30 and 40 studies; the null truth (no moderator effect)
+  and the threshold truth of Validation 29; 200 datasets per cell (1,600).
+- *Rule:* a gate is eligible if its null false-lead rate is ≤ 0.10 with an
+  exact upper bound ≤ 0.15 at every m; among eligible gates the one with the
+  highest power for dose as a lead at m = 20 is proposed (ties: (b));
+  nothing is adopted without the maintainer's agreement.
+- *Seeds:* data seed = 360000 + 10000 × (index of m: 15, 20, 30, 40) + 1000
+  (threshold) + replicate (0–199), i.e. 360000–391199; the null simulations
+  of gate (e) use data seed + 600000 (960000–991199). No earlier run used
+  any of them. A smoke test used 399000 and is not part of the results.
+- *Run time:* 31.4 CPU-hours (about 35 s per null dataset and 97–117 s per
+  threshold dataset, where gate (e) needs all 19 simulations); about 13 h on
+  3–4 processes, with one restart (each dataset depends only on its own
+  seeds and the loader keeps one record per dataset).
+
+Results (false-lead rate with no moderator effect, x/200 and exact 95%
+interval; power = dose a lead on the threshold truth):
+
+| m | current | (b) 4 of 5 | (e) calibrated | power (e) |
+|---|---|---|---|---|
+| 15 | 0.225 (0.169–0.289) | 0.145 (0.099–0.202) **fails** | 0.050 (0.024–0.090) holds | 0.985 (0.957–0.997) |
+| 20 | 0.155 (0.108–0.213) | 0.100 (0.062–0.150) **fails** | 0.040 (0.017–0.077) holds | 0.995 (0.972–1) |
+| 30 | 0.135 (0.091–0.190) | 0.090 (0.054–0.139) holds | 0.065 (0.035–0.109) holds | 1.00 (0.982–1) |
+| 40 | 0.080 (0.046–0.127) | 0.045 (0.021–0.084) holds | 0.055 (0.028–0.096) holds | 1.00 (0.982–1) |
+
+- *Outcome under the rule:* (b) is not eligible (it fails at 15 studies,
+  and at 20 by a hair: 20/200 gives an exact upper bound of 0.1502); (e)
+  is eligible at every m, so the rule proposes (e). The power of the
+  current gate and of (b) was 1.00 in every cell; (e) missed dose in 3 of
+  200 threshold datasets at 15 studies and 1 of 200 at 20.
+- *Gate (e) on null data* passed in 4.0–6.5% of datasets, as expected for a
+  Monte Carlo test at 1/20 = 5%; nearly every pass produced a lead (one
+  pass at 15 and one at 40 studies did not).
+- *Current gate:* on these fresh datasets its false-lead rates (0.225,
+  0.155, 0.135, 0.080) are a little above those of Validations 29c and 29b
+  (0.185, 0.140, 0.120, 0.075), within sampling error. The cautions still
+  quote 29c and 29b, as committed.
+- *Cost of (e) in the app:* up to 19 extra 5 × 5 gate runs, about 19 times
+  the cost of the current gate when the observed R² passes (about 1.5–2
+  minutes on one core with 40 studies here).
+
 ### 4.2 Unit tests (Validation 11, pytest)
 
 The filter `-k "ml_ and not spline"` selects 26 tests, but 3 of them are
@@ -1410,7 +1469,8 @@ tuning in a session where it is unavailable stops with a note.
    the gate, which make the mean steadier; (d) no leads below a minimum
    number of studies. (b) and (c) cost power, which Validation 29c measured
    at 1.00 for the threshold truth, so there is room. (b) and a calibrated
-   gate (e) are being compared in Validation 29d (2.5, 4.1).
+   gate (e) were compared in Validation 29d (2.5, 4.1): (b) is not
+   eligible; (e) is, and is proposed. Awaiting the maintainer's decision.
 2. Add an uncertainty statement for R² and ΔR². A study-level bootstrap of
    the out-of-fold losses is cheap, but it keeps the fitted models fixed, so
    it ignores the variability of refitting and may understate the
