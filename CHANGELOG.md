@@ -52,7 +52,9 @@ All notable changes to CoMeta will be documented in this file.
   that grows with the sampling variance, shared control groups (covariances
   from Step 6's functions), and missing moderator values; 15, 20 and 40
   studies; plus the gate's power at 20 and 40 studies. 3,600 datasets; its
-  reporting rule was fixed before the run.
+  reporting rule was fixed before the run. Result: every setting holds
+  (false-lead rate 0.025–0.070, largest exact upper bound 0.115); power
+  1.00 for a 0.4 step at 20 and 40 studies, 0.62 and 0.905 for a 0.2 step.
 - **Validation 29f (long, opt-in)**: Step 16's forest with 3 of 6 coded
   columns per split (`max_features = 0.5`) against √p, paired on the same
   data at 20 and 40 studies, with the calibrated gate: false leads, power

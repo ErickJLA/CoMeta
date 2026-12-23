@@ -469,9 +469,12 @@ the validation cells; the interface uses only `'calibrated'`):
 - *Assumptions.* The calibration is exact only if the null model is right:
   normal study and effect-size effects, the given sampling (co)variances,
   and no moderator effect. Heavy-tailed or skewed study effects,
-  heteroscedastic within-study noise and shared controls are tested in
-  Validation 29e (opt-in; its reporting rule is in the cell, committed
-  before the run; results in 4.1 when it finishes).
+  heteroscedastic within-study noise, shared controls and missing
+  moderator values were tested in Validation 29e (4.1): the false-lead
+  rate stayed at 0.025–0.070 in all 14 settings with 15–40 studies (every
+  setting holds under its pre-registered rule). These are the departures
+  tested; others (for example a strongly misspecified variance, or
+  dependence between studies) were not.
 - *Difference from Validation 29d.* Validation 29d fitted the null model
   with the sampling variances only (its data had no covariances) and
   recomputed the weights on each null dataset; Step 16 keeps the observed
@@ -1203,6 +1206,67 @@ interval; power = dose a lead on the threshold truth):
 - *Cost of (e) in the app:* up to 19 extra 5 × 5 gate runs, about 19 times
   the cost of the current gate when the observed R² passes (about 1.5–2
   minutes on one core with 40 studies here).
+
+**Validation 29e (long, opt-in; the cell after Validation 29d).** Off by
+default and not part of the validation summary. It tests Step 16's
+calibrated lead gate (2.5) where its assumptions could break. The design,
+the reporting rule and the seeds are written in the cell and were committed
+(commit `d25c1ab`) before the first run.
+- *What is run:* Step 16's code with the calibrated gate as in the app
+  (observed weights, Step 6's covariance blocks when the data have them);
+  permutation importance and the interaction screen only when the gate R²
+  is > 0 (a lead needs the gate, so the leads are the same as Step 16's).
+- *Settings with no moderator effect* (data of Validation 29: τ = 0.1,
+  σ = 0.05, v ~ U(0.005, 0.03), moderators dose, noise, ph, site):
+  heavy (study effects t with 3 df, scaled to SD 0.1); skewed (centred
+  log-normal, log-SD 1, scaled to SD 0.1); hetero (SD of the within-study
+  effect 0.05·v/0.0175, 0.014–0.086); shared (30% of the studies have 2–3
+  effect sizes sharing one control group; raw two-group data, lnRR, Step 6's
+  `detect_shared_controls` and `build_vcv_matrices`); missing (ph missing in
+  20% of the studies, site in 20%, dose in 10% of the rows, completely at
+  random, as in Validation 29c). 15, 20 and 40 studies (missing: 20 and 40).
+- *Power* (normal effects): the threshold of Validation 29 part A,
+  0.4·1[dose > 5], and a weaker one, 0.2·1[dose > 5]; 20 and 40 studies.
+- *Rule:* a setting holds if its false-lead rate is ≤ 0.10 with an exact
+  upper bound ≤ 0.15; power is INFO; a failing setting would not change the
+  gate (it would get a caution naming the condition, and proposed fixes).
+- *Seeds:* data seed = 400000 + 10000 × setting (0–6) + 1000 × (index of
+  m: 15, 20, 40) + replicate (0–199), i.e. 400000–462199; missing-value
+  patterns data seed + 100000; the gate's null datasets data seed + 5000 + b
+  (Step 16's random_state is the data seed). No earlier run used any of
+  them. A smoke test used base 600000 and is not part of the results.
+- *Run time:* 33.9 CPU-hours for 3,600 datasets (11–17 s per no-effect
+  dataset, 83–111 s per power dataset); about 8.5 h on 4 processes.
+
+Results (any lead with no moderator effect, x/200 and exact 95% interval;
+the simple gate, R² > 0, on the same datasets for comparison):
+
+| Setting | 15 studies | 20 studies | 40 studies | simple gate (15 / 20 / 40) |
+|---|---|---|---|---|
+| heavy (t, 3 df) | 0.030 (0.011–0.064) | 0.070 (0.039–0.115) | 0.055 (0.028–0.096) | 0.165 / 0.165 / 0.090 |
+| skewed (log-normal) | 0.030 (0.011–0.064) | 0.025 (0.008–0.057) | 0.040 (0.017–0.077) | 0.160 / 0.100 / 0.105 |
+| hetero | 0.050 (0.024–0.090) | 0.055 (0.028–0.096) | 0.030 (0.011–0.064) | 0.195 / 0.175 / 0.065 |
+| shared controls | 0.055 (0.028–0.096) | 0.045 (0.021–0.084) | 0.055 (0.028–0.096) | 0.180 / 0.185 / 0.125 |
+| missing moderators | – | 0.045 (0.021–0.084) | 0.030 (0.011–0.064) | – / 0.125 / 0.080 |
+
+| Power (dose a lead) | 20 studies | 40 studies |
+|---|---|---|
+| threshold 0.4 | 1.00 (0.982–1) | 1.00 (0.982–1) |
+| threshold 0.2 | 0.620 (0.549–0.688) | 0.905 (0.856–0.942) |
+
+- *Outcome under the rule:* every setting holds at every number of studies
+  (largest rate 0.070, upper bound 0.115: heavy-tailed study effects at 20
+  studies). No caution was added.
+- *Shared controls:* on average 4, 6 and 12 studies per dataset had
+  covariance blocks, and every null model used them.
+- *Null model:* the three-level fit succeeded in every dataset where it was
+  needed (no two-level fallback, no failure).
+- *Power for 0.2:* the simple gate would have found dose in 0.895 and 0.980
+  of these datasets (where R² > 0); the calibrated gate's 0.620 and 0.905
+  is the price of its lower false-lead rate. The 0.4 threshold was found
+  in every dataset.
+- *Mean number of null datasets simulated:* 0.9–2.1 on no-effect data
+  (most have R² ≤ 0 and need none), 13.9–19 on the power data.
 
 ### 4.2 Unit tests (Validation 11, pytest)
 

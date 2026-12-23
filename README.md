@@ -1473,8 +1473,11 @@ hours) measures the coverage of the What-if confidence interval and checks
 the lead rule on 200 fresh null datasets; **Validation 29c** (also opt-in;
 about 37 CPU-hours) repeats the key checks with 15, 20 and 30 studies and
 with missing moderator values; **Validation 29d** (also opt-in; about 31
-CPU-hours) compared two stricter lead gates and chose the calibrated one.
-None of them is part of the summary.
+CPU-hours) compared two stricter lead gates and chose the calibrated one;
+**Validation 29e** (also opt-in; about 34 CPU-hours) checks that gate with
+heavy-tailed or skewed study effects, uneven within-study noise, shared
+control groups and missing moderators (false leads 2.5–7% in every
+setting with 15–40 studies). None of them is part of the summary.
 
 The summary cell exports the results, with package versions, to
 `cometa_validation_results.json`.
