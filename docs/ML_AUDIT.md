@@ -470,7 +470,8 @@ the validation cells; the interface uses only `'calibrated'`):
   normal study and effect-size effects, the given sampling (co)variances,
   and no moderator effect. Heavy-tailed or skewed study effects,
   heteroscedastic within-study noise and shared controls are tested in
-  Validation 29e (opt-in; planned).
+  Validation 29e (opt-in; its reporting rule is in the cell, committed
+  before the run; results in 4.1 when it finishes).
 - *Difference from Validation 29d.* Validation 29d fitted the null model
   with the sampling variances only (its data had no covariances) and
   recomputed the weights on each null dataset; Step 16 keeps the observed

@@ -46,6 +46,13 @@ All notable changes to CoMeta will be documented in this file.
   Result (1,600 datasets): the 4-of-5 gate is not eligible (false-lead rate
   0.145 at 15 studies); the calibrated gate is (0.040–0.065 at every number
   of studies, power 0.995 at 20) and was adopted (below).
+- **Validation 29e (long, opt-in)**: tests the calibrated lead gate where
+  its assumptions could break, on data with no moderator effect: heavy-tailed
+  (t, 3 df) and skewed (log-normal) study effects, within-study variation
+  that grows with the sampling variance, shared control groups (covariances
+  from Step 6's functions), and missing moderator values; 15, 20 and 40
+  studies; plus the gate's power at 20 and 40 studies. 3,600 datasets; its
+  reporting rule was fixed before the run.
 - **Calibrated lead gate** (Step 16): a moderator can be a lead only when the
   forest's repeated-split cross-validated R² is > 0 and above the same R² on
   each of 19 datasets simulated from the intercept-only three-level model,
