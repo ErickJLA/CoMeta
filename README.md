@@ -605,15 +605,22 @@ permutation importance on held-out studies. Each moderator is marked
 also gives the cross-validated R² (the one the leads use; the out-of-bag R²
 is shown beside it) with a reading guide, and the step where each lead
 should be tested. A moderator is a **lead** only when both hold: the
-forest predicts held-out studies better than their mean (cross-validated
-R² > 0, averaged over 5 repeated 5-fold splits so that one lucky split does
-not decide), and the moderator helps predictions in at least 4 of the 5
-held-out folds (members of a highlighted interaction also count, when
-R² > 0). With no moderator effect, this rule flagged a lead in 5–10% of
-simulated datasets (Validation 29, part E). **🔢 Detailed Statistics** lists the data,
+forest passes the **lead gate**, and the moderator helps predictions in at
+least 4 of the 5 held-out folds (members of a highlighted interaction also
+count, when the gate passes). The lead gate is calibrated: the forest's
+cross-validated R² (averaged over 5 repeated 5-fold splits so that one
+lucky split does not decide) must be above 0 and above the same R² on each
+of 19 datasets simulated from the three-level model with no moderator
+effect, fitted to your data (a Monte Carlo test at the 5% level; the
+simulations stop at the first one that reaches your R², and are skipped
+when R² ≤ 0). With no moderator effect, this gate flagged a lead in
+4–6.5% of simulated datasets with 15–40 studies (Validation 29d); the
+earlier gate (R² > 0) flagged 7.5–22.5%, more with fewer studies. When the
+gate passes, Step 16 takes longer (up to 19 extra rounds of the 5 × 5-fold
+check). **🔢 Detailed Statistics** lists the data,
 the forest settings, the weights (τ² and its source), the out-of-bag R², the
 cross-validated R², RMSE and MAE (each effect size predicted by a forest
-fitted without its study), the repeated-split R² used for the leads, each importance score with its SD across folds
+fitted without its study), the repeated-split R² used for the leads, the lead gate (null datasets beaten, as "k of 19", the largest null R² and the null model's variance components), each importance score with its SD across folds
 and the number of folds where it is positive, the leads, and the largest
 share of the total weight held by a single study (the dashboard adds a
 caution above 25%). It also names the moderators that never vary within a study (their
@@ -1193,8 +1200,12 @@ weights 1/(vᵢ + τ²), with τ² the total heterogeneity of the overall model
   with √p columns tried per split and one-hot coded categorical moderators
   (SHAP values of a moderator's level columns are summed).
 - *Leads*: a moderator is flagged for post hoc testing only when the
-  cross-validated R² (mean over 5 repeated 5-fold study splits) > 0 and its permutation importance is positive in at
-  least 4 of 5 held-out folds.
+  cross-validated R² (mean over 5 repeated 5-fold study splits) is > 0 and
+  above the same R² on each of 19 datasets simulated from the intercept-only
+  three-level model fitted by REML (a Monte Carlo test, Hope, 1968, stopped
+  at the first null R² that reaches the observed one, Besag & Clifford,
+  1991), and its permutation importance is positive in at least 4 of 5
+  held-out folds.
 - *Importance*: permutation importance on held-out studies.
 - *Explanations*: exact tree SHAP values (Lundberg & Lee, 2017; Lundberg et
   al., 2020), accumulated local effects (Apley & Zhu, 2020), and partial
@@ -1228,25 +1239,24 @@ datasets each:
 - *Leakage*: with no moderator effect and a moderator that only identifies
   the study, holding out whole studies gave R² −0.13, while row-wise folds
   gave +0.24, the optimism that the leakage check shows.
-- *Lead rule*: with no moderator effect at all, the rule flagged a lead in
-  5% of datasets (1 of 20; 6 of 60 in a longer run; 7.5%, 15 of 200, on
-  fresh seeds in Validation 29b), against 15% when the
-  R² of a single split was the gate and 90–95% for the earlier rule (any
-  positive mean importance). Fewer false leads, but not none: a lead is
-  still only a lead. These figures are for 40 studies. With fewer studies
-  the rule gives more false leads (Validation 29c: 12% with 30 studies, 14%
-  with 20 and 18.5% with 15), so leads from a small meta-analysis are
-  weaker still. Below 40 studies a caution next to the leads quotes the
-  rate measured at the simulated number of studies nearest to yours, and a
-  matching caution accompanies the Step 16b verdict "the primary tree model
-  predicts better" (wrong in 7.5–16.5% of simulated datasets with no
-  moderator effect, at 15–30 studies).
+- *Lead rule*: with no moderator effect at all, the rule with the
+  calibrated gate flagged a lead in 4–6.5% of datasets with 15 to 40
+  studies (Validation 29d, 200 datasets each), as designed (about 1 in 20),
+  while still finding a true step in dose 98.5–100% of the time. The
+  earlier gate (R² > 0) flagged 7.5% with 40 studies and up to 18.5–22.5%
+  with 15 (Validations 29b–29d), the single-split gate 15%, and the rule
+  before that (any positive mean importance) 90–95%. Fewer false leads, but
+  not none: a lead is still only a lead. Below 40 studies a caution next to
+  the leads says so, and a matching caution accompanies the Step 16b
+  verdict "the primary tree model predicts better" (wrong in 7.5–16.5% of
+  simulated datasets with no moderator effect, at 15–30 studies).
 
 ### References
 
 Methods (the generated Methods text of each step cites the full set):
 
 - Apley, D. W., & Zhu, J. (2020). Visualizing the effects of predictor variables in black box supervised learning models. *Journal of the Royal Statistical Society: Series B (Statistical Methodology)*, 82(4), 1059–1086. https://doi.org/10.1111/rssb.12377
+- Besag, J., & Clifford, P. (1991). Sequential Monte Carlo p-values. *Biometrika*, 78(2), 301–304. https://doi.org/10.2307/2337256
 - Barber, R. F., Candès, E. J., Ramdas, A., & Tibshirani, R. J. (2021). Predictive inference with the jackknife+. *The Annals of Statistics*, 49(1), 486–507. https://doi.org/10.1214/20-AOS1965
 - Barendregt, J. J., Doi, S. A., Lee, Y. Y., Norman, R. E., & Vos, T. (2013). Meta-analysis of prevalence. *Journal of Epidemiology and Community Health*, 67(11), 974–978. https://doi.org/10.1136/jech-2013-203104
 - Baujat, B., Mahé, C., Pignon, J.-P., & Hill, C. (2002). A graphical method for exploring heterogeneity in meta-analyses: Application to a meta-analysis of 65 trials. *Statistics in Medicine*, 21(18), 2641–2652. https://doi.org/10.1002/sim.1221
@@ -1258,6 +1268,7 @@ Methods (the generated Methods text of each step cites the full set):
 - Friedman, J. H. (2001). Greedy function approximation: A gradient boosting machine. *The Annals of Statistics*, 29(5), 1189–1232. https://doi.org/10.1214/aos/1013203451
 - Gleser, L. J., & Olkin, I. (2009). Stochastically dependent effect sizes. In H. Cooper, L. V. Hedges, & J. C. Valentine (Eds.), *The handbook of research synthesis and meta-analysis* (2nd ed., pp. 357–376). Russell Sage Foundation.
 - Goldstein, A., Kapelner, A., Bleich, J., & Pitkin, E. (2015). Peeking inside the black box: Visualizing statistical learning with plots of individual conditional expectation. *Journal of Computational and Graphical Statistics*, 24(1), 44–65. https://doi.org/10.1080/10618600.2014.907095
+- Hope, A. C. A. (1968). A simplified Monte Carlo significance test procedure. *Journal of the Royal Statistical Society: Series B (Methodological)*, 30(3), 582–598. https://doi.org/10.1111/j.2517-6161.1968.tb00759.x
 - Hedges, L. V. (1981). Distribution theory for Glass's estimator of effect size and related estimators. *Journal of Educational Statistics*, 6(2), 107–128. https://doi.org/10.3102/10769986006002107
 - Hedges, L. V., Gurevitch, J., & Curtis, P. S. (1999). The meta-analysis of response ratios in experimental ecology. *Ecology*, 80(4), 1150–1156. https://doi.org/10.1890/0012-9658(1999)080[1150:TMAORR]2.0.CO;2
 - Higgins, J. P. T., & Thompson, S. G. (2002). Quantifying heterogeneity in a meta-analysis. *Statistics in Medicine*, 21(11), 1539–1558. https://doi.org/10.1002/sim.1186
@@ -1461,7 +1472,9 @@ replicates done per part. **Validation 29b** (long, opt-in, off by default;
 hours) measures the coverage of the What-if confidence interval and checks
 the lead rule on 200 fresh null datasets; **Validation 29c** (also opt-in;
 about 37 CPU-hours) repeats the key checks with 15, 20 and 30 studies and
-with missing moderator values. Neither is part of the summary.
+with missing moderator values; **Validation 29d** (also opt-in; about 31
+CPU-hours) compared two stricter lead gates and chose the calibrated one.
+None of them is part of the summary.
 
 The summary cell exports the results, with package versions, to
 `cometa_validation_results.json`.

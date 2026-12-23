@@ -45,7 +45,25 @@ All notable changes to CoMeta will be documented in this file.
   with its decision rule fixed before the run. The app's rule is unchanged.
   Result (1,600 datasets): the 4-of-5 gate is not eligible (false-lead rate
   0.145 at 15 studies); the calibrated gate is (0.040–0.065 at every number
-  of studies, power 0.995 at 20) and is proposed, pending a decision.
+  of studies, power 0.995 at 20) and was adopted (below).
+- **Calibrated lead gate** (Step 16): a moderator can be a lead only when the
+  forest's repeated-split cross-validated R² is > 0 and above the same R² on
+  each of 19 datasets simulated from the intercept-only three-level model,
+  fitted by REML on the analysed rows with Step 6's covariance blocks (two-
+  level model if that fails; no leads, with a note, if both fail). Early
+  stopping: none is simulated when R² ≤ 0, and the simulation stops at the
+  first null R² that reaches the observed one. Seeds `random_state + 5000 +
+  b`. The Detailed Statistics show the verdict, "k of 19", the largest null
+  R² and the null model; the results and the project file store them. The
+  same gate decides the leads and every "may describe noise" caution, and
+  the cautions say why the gate failed. Cell 1b: `ML_LEAD_GATE`
+  (`'calibrated'`; `'simple'` kept for comparison and the validation cells),
+  `ml_forest_lead_gate`, `ml_forest_null_model`, `ml_forest_vcv_blocks`,
+  `ml_forest_null_y`, `ml_forest_gate_calibrated`, `ml_forest_gate_summary`,
+  `ml_forest_gate_reason`, `ml_forest_result_leads`. The example data sets
+  give R² ≤ 0 and no leads under either gate. Step 16 takes longer when the
+  gate is close to passing or passes (about 1 extra minute with 40 studies on
+  one core).
 - Validation 29: a graded check with fewer than 5 replicates (time budget)
   is **INCOMPLETE** instead of INFO, and never counts as a pass; the
   validation summary lists Validation 29 as INCOMPLETE. The summary line

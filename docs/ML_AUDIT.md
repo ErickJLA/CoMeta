@@ -340,26 +340,36 @@ Validation 29 measured how the rule behaves; see 4.1, part B.
 When Step 9 (subgroups), 12 (meta-regression) or 14 (spline) runs, it calls
 `meta_forest_posthoc_html(moderators)`. That function reads
 `ANALYSIS_CONFIG['meta_forest_results']` of the same session. The **leads**
-(`ml_forest_leads`; also stored as `leads` in the results, used by the
-dashboard's "What to do next" card and the Results text) are empty unless
-the forest's repeated-split cross-validated R² (2.1: 5 × 5 folds, 200
-trees in the folds) is > 0. If it is, the leads are:
+(`ml_forest_leads`, via `ml_forest_result_leads`; also stored as `leads` in
+the results, used by the dashboard's "What to do next" card and the Results
+text) are empty unless the **lead gate** passes. Since 1.2.0 that is the
+calibrated gate (below): the forest's repeated-split cross-validated R²
+(2.1: 5 × 5 folds, 200 trees in the folds) must be > 0 AND above the same R²
+on each of 19 datasets simulated with no moderator effect. If it passes, the
+leads are:
 - every moderator whose permutation importance is positive in at least 4 of
   the 5 held-out folds (`ML_LEAD_MIN_FOLDS`);
 - both members of any highlighted interaction.
 
 (Changed in 1.1.0. Before, any moderator with a positive *mean* importance
-was a lead, whatever the R². Validation 29, part E, grades the rule on a
-truth with no moderator effect and reports the single-split gate and the
-earlier rule beside it; see 4.1. Results saved before the repeated-split R²
-existed fall back to the single-split R², then the OOB R².)
+was a lead, whatever the R². Changed again in 1.2.0: the gate was R² > 0
+(the simple gate) and is now calibrated. Validation 29, part E, grades the
+rule on a truth with no moderator effect and reports the simple gate, the
+single-split gate and the earlier rule beside it; see 4.1. Results saved
+before the repeated-split R² existed fall back to the single-split R², then
+the OOB R²; results saved before 1.2.0 have no `lead_gate` and keep the
+simple gate.)
 
-**One R² decides both the leads and the cautions.** `ml_forest_gate_r2`
+**One gate decides both the leads and the cautions.** `ml_forest_gate_r2`
 (Cell 1b) returns the repeated-split cross-validated R² (`cv_r2_gate`); for
 results saved before it existed, the single-split cross-validated R²
 (`cv_r2`), else the out-of-bag R² (`oob_r2`). `ml_forest_r2_positive` is
-true when that value is finite and > 0. Every display uses these two
-functions:
+true when the lead gate passes: with the calibrated gate, the stored verdict
+`lead_gate['passed']`; for results saved before 1.2.0, that R² finite and
+> 0. `ml_forest_gate_reason` says why it failed (R² ≤ 0; R² > 0 but within
+what null datasets give; the null model could not be fitted), and every
+"no lead" and "may describe noise" message quotes it. Every display uses
+these functions:
 - the leads (`ml_forest_leads`, via `mf_leads`) and the post hoc note of
   Steps 9, 12 and 14;
 - the dashboard: the summary sentence ("no better than their mean" / "explains
@@ -370,7 +380,7 @@ functions:
 - the Results text.
 
 So a user never sees leads together with the caution, and the two cannot
-disagree because two different R² values were read. (Fixed in 1.1.0 after
+disagree because two different R² values or gates were read. (Fixed in 1.1.0 after
 review: the dashboard's summary sentence and R² card read the out-of-bag R²,
 so with an out-of-bag R² > 0 and a repeated-split R² ≤ 0 the dashboard
 reported a signal beside the caution. They now show the gate R², with the
@@ -378,7 +388,7 @@ out-of-bag R² beside it. A unit test covers both directions: single-split
 R² > 0 with repeated-split R² ≤ 0, and the reverse.)
 
 **What the rule protects against.** With no moderator effect, nearly all
-of the protection comes from the R² gate. In 200 fresh null datasets
+of the protection comes from the gate. Under the simple gate (R² > 0): In 200 fresh null datasets
 (Validation 29b, 4.1) the repeated-split R² was > 0 in 15, and every one of
 those 15 gave a lead; none of the other 185 could. So on pure noise the
 "positive in ≥ 4 of 5 folds" condition removed no false lead once the gate
@@ -387,7 +397,7 @@ out moderators that help only in some folds. The rule therefore says "the
 forest as a whole predicts held-out studies, and this moderator helps
 consistently"; it does not test any single moderator.
 
-**With fewer studies the rule lets through more false leads** (Validation
+**With fewer studies the simple gate let through more false leads** (Validation
 29c, 4.1; the decision rule, written before the run, is the one of
 Validation 29b: it holds if the share of null datasets with any lead is
 ≤ 0.10 and the upper end of its exact 95% interval ≤ 0.15). It holds only at
@@ -405,24 +415,76 @@ Validation 29b: it holds if the share of null datasets with any lead is
 Again every false lead came from a dataset whose gate R² was > 0, and the
 fold condition removed false leads only at 15 studies (6 of the 43). With
 fewer studies the cross-validated R² is noisier, so on pure noise it lands
-above 0 more often. The rule was not changed after this result; the
-cautions are in 3.5, and possible fixes in 6.6 (item 1).
+above 0 more often. The rule was not changed after this result; cautions
+were added (3.5), and the fixes in 6.6 (item 1) were compared in Validation
+29d, which chose the calibrated gate.
 
-**Two stricter gates under test** (Validation 29d, 4.1; the app is
-unchanged). (b) the R² is > 0 in at least 4 of the 5 repeats, instead of a
-mean > 0; (e) a calibrated gate: the intercept-only three-level model is
-fitted by REML, 19 null datasets are simulated from it with the observed
-moderators, study structure and v, and the gate passes only if the observed
-R² exceeds all 19 (a Monte Carlo test at the 5% level). Decision rule,
-written before the run: a gate is eligible if its null rate is ≤ 0.10 with
-an exact upper bound ≤ 0.15 at every m ∈ {15, 20, 30, 40}; among eligible
-gates the one with the highest power for dose as a lead at m = 20 is
-proposed (ties: (b), the cheaper one); it is not adopted without the
-maintainer's agreement.
-Result (4.1): (b) is not eligible (false-lead rate 0.145 at 15 studies,
+**Two stricter gates compared** (Validation 29d, 4.1). (b) the R² is > 0
+in at least 4 of the 5 repeats, instead of a mean > 0; (e) a calibrated
+gate. Decision rule, written before the run (commit `819df63`): a gate is
+eligible if its null rate is ≤ 0.10 with an exact upper bound ≤ 0.15 at
+every m ∈ {15, 20, 30, 40}; among eligible gates the one with the highest
+power for dose as a lead at m = 20 is proposed (ties: (b), the cheaper
+one). Result: (b) is not eligible (false-lead rate 0.145 at 15 studies,
 upper bound 0.202); (e) is eligible at every m (0.040–0.065) with power
-0.995 at 20 studies, so the rule proposes (e). Awaiting the maintainer's
-decision; the current gate is still in the app.
+0.995 at 20 studies. The maintainer adopted (e) for 1.2.0.
+
+**The calibrated gate (1.2.0)**, `ml_forest_lead_gate` (Cell 1b; switch
+`ML_LEAD_GATE = 'calibrated'`, with `'simple'` kept for comparison and for
+the validation cells; the interface uses only `'calibrated'`):
+- *Null model.* Inside Step 16, on the rows the forest analyses, the
+  intercept-only three-level model is fitted by REML (`fit_mv`; a study
+  effect u_j with variance τ², an effect-size effect e_ij with variance σ²),
+  with the sampling covariance blocks of Step 6 where they exist and align
+  with the rows (`ml_forest_vcv_blocks`, sliced by row identity as in the
+  other steps), else the sampling variances. Step 7's estimates are not
+  reused (they may come from other rows), and the DerSimonian–Laird
+  fallback of the weights (1.2) is not used: it ignores clustering, and null
+  datasets without study-level correlation would make the gate too lenient.
+  If the three-level fit fails, or no study has more than one effect size,
+  or there is no study column, the two-level model (one random effect per
+  effect size, σ²; no study correlation) is fitted; if that fails too, the
+  gate fails and the cautions say that the null model could not be fitted
+  (`ml_forest_null_model`).
+- *Null datasets.* y* = μ̂ + u_j + e_ij + ε_ij, with u and e normal with the
+  fitted variances and ε drawn from each study's sampling covariance block
+  (Cholesky factor; `ml_forest_null_y`). The moderators, their missing
+  values, the weights, the study labels and the folds stay exactly as
+  observed. Null dataset b uses the seed `random_state + 5000 + b`, so the
+  gate repeats exactly.
+- *Test.* The same gate R² (5 × 5 study folds, 200 trees, the same seed) is
+  computed on each null dataset. The gate passes only if the observed R² is
+  > 0 AND above all 19 null R² values: a Monte Carlo test at the
+  1/(19 + 1) = 5% level (Hope, 1968).
+- *Early stopping.* No simulation runs when the observed R² is ≤ 0 (the
+  null model is not even fitted). Otherwise the simulations stop at the
+  first null R² that reaches the observed one; the gate has then failed.
+  This gives the same decision as running all 19 (unit test) and keeps the
+  test exact (sequential Monte Carlo testing; Besag & Clifford, 1991); the
+  extra time is large only when the gate is close to passing or passes.
+- *Cost.* Up to 19 extra gate runs (19 × 25 forests of 200 trees). With 40
+  studies and three moderators, Step 16 took 83 s instead of about 20 s on
+  one core when the gate passed (all 19 run), 59 s when it stopped at the
+  11th null dataset, and no extra time when R² ≤ 0.
+- *Assumptions.* The calibration is exact only if the null model is right:
+  normal study and effect-size effects, the given sampling (co)variances,
+  and no moderator effect. Heavy-tailed or skewed study effects,
+  heteroscedastic within-study noise and shared controls are tested in
+  Validation 29e (opt-in; planned).
+- *Difference from Validation 29d.* Validation 29d fitted the null model
+  with the sampling variances only (its data had no covariances) and
+  recomputed the weights on each null dataset; Step 16 keeps the observed
+  weights, as the null datasets are meant to differ from the data only in
+  the effect sizes. Validation 29 (part E) runs Step 16's version.
+- *Reporting.* The Detailed Statistics show the verdict, the null datasets
+  beaten ("k of 19", or how many were run before stopping), the largest
+  null R², the seeds and the null model (model, μ̂, τ², σ², the source of
+  the sampling errors). They are stored in the results (`lead_gate`) and in
+  the project file's key results (format 2).
+- *Change from the simple gate.* Leads now need the forest to beat data
+  simulated with no moderator effect, not only the mean. The example data
+  sets (Curtis et al., Konstantopoulos) give R² ≤ 0 and no leads under
+  either gate, so their results did not change.
 
 If a tested moderator is a lead, a warning box says the test is post hoc and
 its p-values optimistic. It also names the interaction when both of its
@@ -610,14 +672,21 @@ and quote a fixed table (`ML_SMALL_STUDY_RATES`, Cell 1b) copied from the
 tables above, not recomputed.
 - *Leads* (`ml_lead_caution`; shown when there is at least one lead and
   fewer than 40 studies, counted as Step 16's studies, or effect sizes
-  without a study column): "With fewer than 40 studies the leads are
-  weaker. In simulations with k studies and no moderator effect at all, the
-  rule flagged a false lead in r of datasets, above the 10% it was designed
-  for (7.5% with 40 studies)", with r = 18.5%, 14%, 12% at k = 15, 20, 30;
-  at k = 40 (36–39 studies) it quotes 7.5% and says the rate rises with
-  fewer studies. Below 15 it adds that the rate is likely higher still. It
-  appears on the Step 16 dashboard (card 4), in its Detailed Statistics and
-  Results text, and in the post hoc note of Steps 9, 12 and 14.
+  without a study column). Replaced in 1.2.0 with the calibrated gate: "With
+  fewer than 40 studies the forest has little to learn from. The lead gate
+  is calibrated to give a false lead about 1 time in 20 on data with no
+  moderator effect: in simulations with 15 to 40 studies it did so in
+  4%–6.5% of datasets (Validation 29d). The calibration assumes that the
+  model with no moderator effect fits the data (normal study effects)."
+  Below 15 studies it adds that fewer were not simulated. The "k of 19"
+  detail is in the Detailed Statistics (above). Results saved before 1.2.0
+  (simple gate, no `lead_gate`) keep the earlier text: "With fewer than 40
+  studies the leads are weaker. In simulations with k studies and no
+  moderator effect at all, the rule flagged a false lead in r of datasets,
+  above the 10% it was designed for (7.5% with 40 studies)", with r = 18.5%,
+  14%, 12% at k = 15, 20, 30 (the mapping above). It appears on the Step 16
+  dashboard (card 4), in its Detailed Statistics and Results text, and in
+  the post hoc note of Steps 9, 12 and 14.
 - *Verdict "trees"* (`ml_verdict_caution`; shown when the verdict is that
   the primary tree model predicts better and the benchmark compared fewer
   than 40 complete studies): "With fewer than 40 studies this verdict is
@@ -871,7 +940,9 @@ applied.
 - Run time about 10 min: 9.5 and 11.7 min in two runs in the test
   container (5.9 min before part E's repeated-split gate, which adds 25
   fits of 200 trees per replicate; part E now takes more than half the
-  time). Time budget 15 min (`V29_MAX_MINUTES`). The replicates of all
+  time). With the calibrated gate (1.2.0): 10.4 min, part E 5.9 min (5.4
+  before); the gate simulates only when the gate R² is > 0 (3 null datasets
+  in the run), so it adds little on data with no moderator effect. Time budget 15 min (`V29_MAX_MINUTES`). The replicates of all
   checks run in turn, so on a machine about 1.5× slower the budget would
   stop the cell with every check at about 19 of 20 replicates, still graded;
   a check falls below 5 replicates, and shows as INCOMPLETE, only on a
@@ -886,9 +957,9 @@ applied.
   after review; before, such a check became INFO.) The replicates run in
   turn across all checks, so a budget stop leaves every check partly done.
 - The summary line reports the run time against the budget and, per part,
-  the replicates completed and the minutes used. Last run: "run time 9.5
-  min of a 15-min budget; replicates completed (minutes) per part: A 20/20
-  (0.7), B 20/20 (2.0), C 20/20 (1.0), D 20/20 (0.5), E 20/20 (5.4)".
+  the replicates completed and the minutes used. Last run (1.2.0): "run time
+  10.4 min of a 15-min budget; replicates completed (minutes) per part: A
+  20/20 (0.7), B 20/20 (2.1), C 20/20 (1.1), D 20/20 (0.6), E 20/20 (5.9)".
 - Any engine error is a FAIL.
 
 Results below are from the run after the 1.1.0 changes to the forest
@@ -910,11 +981,11 @@ Results below are from the run after the 1.1.0 changes to the forest
 | 14 | D | same | — | Row-wise folds split at least one study | rate = 1 | 1.00 |
 | 15 | D | same | Forest (200 trees) on site_code, noise | Mean study-grouped CV R² | ≤ 0.05 | −0.129 |
 | 16 | D | same | same | Mean (row-wise R² − grouped R²) | ≥ 0.10 | +0.368 (row-wise 0.238) |
-| 17 | E | none (μ = 0), τ = 0.1 | Step 16 forest and lead rule (2.5) on dose, noise, ph, site | Datasets with any lead | ≤ 0.10 | 0.05 (1 of 20) |
+| 17 | E | none (μ = 0), τ = 0.1 | Step 16 forest and lead rule with the calibrated gate (2.5) on dose, noise, ph, site | Datasets with any lead | ≤ 0.10 | 0.00 (0 of 20; 1.2.0) |
 
 Part C uses τ²_tot = 0.0125 (= 0.1² + 0.05²) for the weights.
 
-**The 6 INFO rows** (with part E's notes):
+**The 7 INFO rows** (with part E's notes):
 - ALE and PDP step size: max − min of the curve, 0.387 and 0.388, against a
   true 0.4. Noise wiggles add to the range and the smoothing of the step by
   averaged trees takes from it (with all columns tried per split, before
@@ -929,7 +1000,14 @@ Part C uses τ²_tot = 0.0125 (= 0.1² + 0.05²) for the weights.
   μ = 0, τ = 0.1; dose, noise, ph, site; Step 16's own grouped permutation
   importance, 500 trees, 5 folds, 10 permutations; the gate is
   `ml_forest_cv_r2`, 5 × 5 folds with 200 trees; the interaction screen is
-  run when either R² below is > 0). Graded: **0.05** (1 of 20). INFO rows:
+  run when either R² below is > 0). Since 1.2.0 the graded row runs the
+  calibrated gate (`ml_forest_lead_gate`, method `'calibrated'`, with the
+  weights and folds of Step 16; measure and bar unchanged). Graded: **0.00**
+  (0 of 20): the gate R² was > 0 in 1 of 20 datasets, and there the gate
+  stopped at the 3rd null dataset and failed. Before 1.2.0 (simple gate):
+  **0.05** (1 of 20). INFO rows:
+  - the same rule with the simple gate (R² > 0, the rule before 1.2.0):
+    **0.05** (1 of 20), as before;
   - the same rule with the R² of a single 5-fold split as the gate (the
     first version of the 1.1.0 rule): **0.15** (3 of 20);
   - the earlier rule (any positive mean importance): **0.95**.
@@ -1127,11 +1205,11 @@ interval; power = dose a lead on the threshold truth):
 
 ### 4.2 Unit tests (Validation 11, pytest)
 
-The filter `-k "ml_ and not spline"` selects 26 tests, but 3 of them are
+The filter `-k "ml_ and not spline"` selects 31 tests, but 3 of them are
 REML/ML *estimator* tests whose names contain "ml_"
 (`test_reml_estimator_zero_heterogeneity`,
 `test_reml_estimator_positive_heterogeneity`, `test_ml_underestimates_reml`).
-The machine-learning tests number **23**:
+The machine-learning tests number **28**:
 
 1. `round_sig_keeps_special_values`: 4-digit rounding is exact; 0 and NaN are
    kept; 1e-14 relative noise is removed.
@@ -1217,7 +1295,11 @@ The machine-learning tests number **23**:
     when Step 16b has been run in the session, on the card itself: shown for
     `mv` with a `'trees'` verdict, not shown with a `'linear'` verdict or for
     the forest.
-23. `small_study_cautions_on_leads_and_verdict`: the lead caution quotes
+23. `small_study_cautions_on_leads_and_verdict`: with the calibrated gate
+    (the default) the lead caution says "1 time in 20", quotes 4%–6.5% and
+    Validation 29d, names the normal-effects assumption, says that fewer
+    than 15 studies were not simulated, and is empty at 40 or more; with the
+    simple gate (results saved before 1.2.0) it quotes
     18.5%, 14%, 12% and 7.5% at 15, 22, 30 and 38 studies (naming the
     nearest simulated number, "likely higher still" below 15) and is empty
     at 40 or more; the verdict caution quotes 16.5%, 7.5% and 9% and says
@@ -1227,6 +1309,34 @@ The machine-learning tests number **23**:
     and not at 45, and the Step 16b dashboard shows the verdict caution for
     a `'trees'` verdict at 20 studies, not at 45 and not for a `'linear'`
     verdict.
+24. `lead_gate_null_datasets_repeat_and_use_the_covariance_blocks`: the
+    same seed gives the same null dataset and another seed a different one;
+    the block roots reproduce each sampling covariance block; over 4,000
+    simulations the covariance of two effect sizes of one study is near
+    their sampling covariance + τ²; Step 6's covariance block is found by
+    row identity after `ml_prepare` reorders the rows.
+25. `lead_gate_stops_early_with_the_same_verdict_and_skips_when_r2_not_positive`:
+    over 40 random sets of null R² values, stopping early gives the same
+    verdict as running all 19, never runs more, and runs no simulation (and
+    fits no null model) when the observed R² is ≤ 0.
+26. `lead_gate_passes_a_clear_step_and_fails_a_lucky_null`: with a cheap
+    gate R² (1 split, 30 trees; 20 studies), a step of 0.5 beats all 19 null
+    datasets, and a dataset with no moderator effect whose R² is > 0 by
+    chance (0.093) fails at the 4th null dataset; the same data give the
+    same gate.
+27. `lead_gate_null_model_fallback_chain`: three-level when studies have
+    replication; two-level when no study has two effect sizes or the
+    three-level fit fails (forced); no model when both fail, and then the
+    gate fails, the leads are empty and the reason says that the null model
+    could not be fitted.
+28. `lead_gate_decides_leads_and_cautions_together`: in seven cases (gate
+    passed; R² > 0 but stopped at a null dataset; R² ≤ 0; null model
+    failed; simple gate; results saved before 1.2.0 with R² > 0 and ≤ 0)
+    the leads are non-empty exactly when `ml_forest_r2_positive` is true and
+    the reason is empty; with Step 16 run in the session, the dashboard
+    shows "No lead:" and "may describe noise" accordingly and the Detailed
+    Statistics show the gate rows ("Null datasets beaten" only when null
+    datasets were simulated).
 
 Steps 16 and 16b also have end-to-end checks (UI driver scripts) outside the
 notebook (among them: the What-if default is the primary model, and a
@@ -1458,19 +1568,17 @@ tuning in a session where it is unavailable stops with a note.
     missing moderators would test the guardrails more directly.
 
 ### 6.6 Suggested improvements, roughly in order of value
-1. **The lead rule below 40 studies** (Validation 29c, 2.5): its false-lead
-   rate is 0.12–0.185 at 15–30 studies, above the 0.10 bar. Possible fixes,
-   each to be checked with a rule written before the run and adopted only
-   with the maintainer's agreement: (a) a caution on the leads when there
-   are fewer than 40 studies, quoting the measured rate (done, 3.5, with a
-   matching caution on the "trees" verdict); (b) a stricter
-   gate, such as a gate R² above a small positive margin, or above 0 in at
-   least 4 of the 5 repeats, instead of a mean above 0; (c) more repeats in
-   the gate, which make the mean steadier; (d) no leads below a minimum
-   number of studies. (b) and (c) cost power, which Validation 29c measured
-   at 1.00 for the threshold truth, so there is room. (b) and a calibrated
-   gate (e) were compared in Validation 29d (2.5, 4.1): (b) is not
-   eligible; (e) is, and is proposed. Awaiting the maintainer's decision.
+1. **Calibrate the benchmark verdict** (for later; not implemented). With no
+   true moderator effect, Step 16b's verdict says that the primary tree
+   model predicts better in 7.5–21% of datasets below 40 studies
+   (Validation 29c, 3.5). The idea of the calibrated lead gate (2.5) could
+   apply: simulate null datasets from the intercept-only three-level model
+   and compare the observed ΔR² (tree model minus meta-regression) with
+   their ΔR² values. The cost is high: each null dataset needs the full
+   benchmark (every model, every repeat, and the nested tuning of the
+   boosted trees when it is on), so 19 null datasets multiply Step 16b's
+   run time by up to 20. The current verdict caution (3.5) stays until this
+   has its own pre-registered run.
 2. Add an uncertainty statement for R² and ΔR². A study-level bootstrap of
    the out-of-fold losses is cheap, but it keeps the fitted models fixed, so
    it ignores the variability of refitting and may understate the
@@ -1540,10 +1648,16 @@ README §5.
   details checked against the publisher's Crossref record and PubMed
   Central, PMC11412612).
 
+- Besag, J., & Clifford, P. (1991). Sequential Monte Carlo p-values.
+  *Biometrika*, 78(2), 301–304. https://doi.org/10.2307/2337256
 - Hooker, G., Mentch, L., & Zhou, S. (2021). Unrestricted permutation forces
   extrapolation: variable importance requires at least one more model, or
   there is no free variable importance. *Statistics and Computing*, 31(6),
   82. https://doi.org/10.1007/s11222-021-10057-z
+- Hope, A. C. A. (1968). A simplified Monte Carlo significance test
+  procedure. *Journal of the Royal Statistical Society: Series B
+  (Methodological)*, 30(3), 582–598.
+  https://doi.org/10.1111/j.2517-6161.1968.tb00759.x
 - Lee, Y., Barber, R. F., & Willett, R. (2026). Distribution-free inference
   with hierarchical data. *ACM Journal of Data Science*.
   https://doi.org/10.1145/3786352
