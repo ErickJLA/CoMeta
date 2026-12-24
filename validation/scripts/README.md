@@ -70,7 +70,7 @@ its two arms.
 | 29d | two candidate lead gates | 1,600 | 360000–391199; null simulations + 600000 | `819df63` | about 31 |
 | 29e | the calibrated gate's robustness | 3,600 | 400000–462199; missing pattern + 100000; gate's null datasets + 5000 + b | `d25c1ab` | 33.9 |
 | 29f | `max_features` 0.5 against √p | 1,000 pairs | 470000–491099; gate's null datasets + 5000 + b | `1a8888a` | 20.9 |
-| 29g | drop-one against permutation importance | see the cell | see the cell | see the audit | see the audit |
+| 29g | drop-one against permutation importance | 800 | 1100000–1111199; dose2's noise + 50000 | `149d0ab` | 6.7 |
 
 Wall time is about CPU-hours ÷ processes. A dataset takes 5–20 s without a
 moderator effect and 80–110 s when the lead gate has to simulate.

@@ -245,7 +245,9 @@ model is the training-fold mean, whose R² is 0 by definition.
   Methods text say so. A unit test checks this with a duplicated moderator.
 - *Not used by the lead rule.* Leads still come from the gate and the
   permutation importance per fold (2.5). Validation 29g (4.1) compares the
-  two measures.
+  two measures: both put a real step first in every dataset, and drop-one
+  ranked an irrelevant correlated moderator above the noise moderators about
+  half as often (0.31–0.35 against 0.58–0.67).
 - *Displays:* Detailed Statistics (section "Drop-one importance": method,
   then each moderator as mean drop, range, repeats with a drop > 0); an
   Explain figure, "Importance: permutation and drop-one" (two panels,
@@ -1405,6 +1407,68 @@ one setting succeeded and the other did not):
 - *Weak-interaction power* is lower here than in the pilot (√p 0.27 against
   0.45, 0.5 0.47 against 0.85, at 20 studies); the pilot had 20 replicates.
 
+**Validation 29g (long, opt-in; the cell after Validation 29f).** Off by
+default and not part of the validation summary. It compares Step 16's two
+importance measures, paired on the same datasets: permutation importance
+(500 trees, 5 study folds, 10 permutations) and drop-one importance
+(`ml_forest_drop_one`: 5 × 5 study folds, 200 trees, the gate's seed). The
+design, the measures, the reporting rule and the seeds are written in the
+cell and were committed (commit `149d0ab`) before the first run.
+- *Data:* Validation 29 (τ = 0.1, σ = 0.05, v ~ U(0.005, 0.03)); 20 and 40
+  studies; 200 datasets per design and number of studies;
+  `max_features = 0.5`. *Threshold:* μ = 0.4·1[dose > 5]; moderators dose,
+  noise, ph, site. *Correlated:* the same plus `dose2`, correlated with dose
+  (mean ρ 0.699) and with no effect of its own.
+- *Measures* ("above" means strictly larger): dose first (dose above every
+  other moderator); dose2 above both ph and noise; substitution (dose and
+  dose2 both below ph or noise).
+- *Reporting rule:* all INFO. Drop-one is recommended as the primary display
+  only if, at 20 and at 40 studies: (1) threshold, dose first with drop-one
+  ≥ permutation − 0.02; (2) correlated, dose2 above with drop-one
+  ≤ permutation − 0.10; (3) correlated, substitution with drop-one ≤ 0.10.
+  The display is not changed without the maintainer's agreement.
+- *Seeds:* data 1100000–1101199 (threshold) and 1110000–1111199
+  (correlated); dose2's noise data seed + 50000 (1150000–1161199); Step 16's
+  `random_state` = data seed. Smoke test: base 1200000, not part of the
+  results.
+- *Run time:* 6.7 CPU-hours for 800 datasets (about 1.9 h on 4 processes);
+  per dataset 11.5 s for permutation importance and 18.7 s for drop-one
+  (mean). No dataset was analysed twice.
+- *Scripts:* `validation/scripts/run_validation.py v29g` (worker, pool), with
+  the notebook at commit `149d0ab`.
+
+Results (x/200 and exact 95% interval; "only" counts paired datasets where
+one measure succeeded and the other did not):
+
+| Design: measure | Studies | Permutation | Drop-one | Difference | only drop-one / only permutation | Rule |
+|---|---|---|---|---|---|---|
+| threshold: dose first | 20 | 1.00 (0.982–1) | 1.00 (0.982–1) | 0 | 0 / 0 | 1 holds |
+| threshold: dose first | 40 | 1.00 (0.982–1) | 1.00 (0.982–1) | 0 | 0 / 0 | 1 holds |
+| correlated: dose first | 20 | 1.00 (0.982–1) | 1.00 (0.982–1) | 0 | 0 / 0 | – |
+| correlated: dose first | 40 | 1.00 (0.982–1) | 1.00 (0.982–1) | 0 | 0 / 0 | – |
+| correlated: dose2 above ph and noise | 20 | 0.665 (0.595–0.730) | 0.350 (0.284–0.420) | −0.315 | 7 / 70 | 2 holds |
+| correlated: dose2 above ph and noise | 40 | 0.580 (0.508–0.649) | 0.310 (0.247–0.379) | −0.270 | 6 / 60 | 2 holds |
+| correlated: substitution | 20 | 0.000 (0–0.018) | 0.000 (0–0.018) | 0 | 0 / 0 | 3 holds |
+| correlated: substitution | 40 | 0.000 (0–0.018) | 0.000 (0–0.018) | 0 | 0 / 0 | 3 holds |
+
+- *Outcome under the rule:* all three rules hold at 20 and 40 studies, so
+  drop-one is recommended as the primary display. The maintainer decides;
+  until then permutation importance stays primary.
+- *Reading:* mean importances, correlated design, 20 / 40 studies:
+  permutation dose 0.046 / 0.058, dose2 0.002 / 0.001, others about 0;
+  drop-one dose 0.359 / 0.379, dose2 −0.007 / −0.001, others −0.007 to
+  +0.003. With permutation importance dose2 was above 0 in 0.80 / 0.71 of
+  datasets; with drop-one its drop was ≤ 0 in 0.64 / 0.59. Drop-one's
+  remaining 0.31–0.35 is dose2 edging out two moderators whose drops are
+  themselves about 0, not a sizeable credit.
+- *Limits:* the stand-in here is partial (ρ ≈ 0.7) and dose has a strong
+  effect, so dose kept a large unique contribution; its drop fell from 0.589
+  / 0.624 (threshold) to 0.359 / 0.379 when dose2 was present. With a
+  stronger correlation or a weaker effect, drop-one can show both
+  moderators near 0; substitution was not seen here, so its rate under such
+  conditions is not measured. Rule 3 held because neither measure
+  substituted, not because drop-one beat permutation on it.
+
 ### 4.2 Unit tests (Validation 11, pytest)
 
 The filter `-k "ml_ and not spline"` selects 31 tests, but 3 of them are
@@ -1674,7 +1738,9 @@ tuning in a session where it is unavailable stops with a note.
    (refit without the moderator) importance avoids this. It is shown beside
    permutation importance since 1.2.0 (2.1), with its own limitation: it
    can miss moderators that stand in for each other. Validation 29g (4.1)
-   compares the two.
+   compares the two: drop-one credited an irrelevant correlated moderator
+   (ρ ≈ 0.7) about half as often, and neither measure lost a strong step
+   to substitution; stronger correlations were not tested.
 9. **Interaction screen.**
    - `approximate_interactions` sees frequency-ordered level positions for
      categoricals (2.4).
@@ -1805,8 +1871,8 @@ tuning in a session where it is unavailable stops with a note.
    of the variance. Whichever is chosen, its coverage should be checked by
    simulation at 20–40 studies before it is adopted.
 3. (Done in 1.2.0: drop-one importance, shown beside permutation
-   importance; 2.1, 6.2 item 8; Validation 29g decides which is shown
-   first.) Study-level
+   importance; 2.1, 6.2 item 8; Validation 29g met its rule for making
+   drop-one the primary display, pending the maintainer's decision.) Study-level
    permutation (shuffle a study-level moderator across studies, not rows) is
    a cheaper option that fixes the estimand but not the extrapolation that
    Hooker et al. (2021) describe.

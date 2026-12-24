@@ -68,9 +68,14 @@ All notable changes to CoMeta will be documented in this file.
 - **Validation 29g (long, opt-in)**: drop-one against permutation
   importance at 20 and 40 studies, 200 datasets per design: a threshold in
   dose, and the same with an irrelevant `dose2` correlated with dose
-  (ρ ≈ 0.7). Its reporting rule was fixed before the run; which importance
-  Step 16 shows first is not changed without the maintainer's agreement.
-- **Run scripts** for Validations 29c to 29f in `validation/scripts/`
+  (ρ ≈ 0.7). Its reporting rule was fixed before the run. Result: both
+  measures put dose first in every dataset; the irrelevant dose2 ranked
+  above the noise moderators in 0.35 / 0.31 of datasets with drop-one
+  against 0.665 / 0.58 with permutation (20 / 40 studies); no substitution
+  with either. All three rules hold, so drop-one is recommended as the
+  primary display; which importance Step 16 shows first is not changed
+  without the maintainer's agreement.
+- **Run scripts** for Validations 29c to 29g in `validation/scripts/`
   (`run_validation.py`: run, split across processes, pool), with the seeds,
   run times and the commit each result was made at.
 - **Validation 29f (long, opt-in)**: Step 16's forest with 3 of 6 coded
