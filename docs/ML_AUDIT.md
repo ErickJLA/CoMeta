@@ -1268,6 +1268,56 @@ the simple gate, R² > 0, on the same datasets for comparison):
 - *Mean number of null datasets simulated:* 0.9–2.1 on no-effect data
   (most have R² ≤ 0 and need none), 13.9–19 on the power data.
 
+**Validation 29f (long, opt-in; the cell after Validation 29e).** Off by
+default and not part of the validation summary. It compares Step 16's
+forest trying 3 of the 6 coded columns at each split (`max_features = 0.5`)
+with √p (2 of 6), paired on the same datasets. The design, the decision rule
+and the seeds are written in the cell and were committed (commit `1a8888a`)
+before the first run.
+- *Data:* Validation 29 (τ = 0.1, σ = 0.05, v ~ U(0.005, 0.03); moderators
+  dose, noise, ph, site); 20 and 40 studies.
+- *Measures:* null (μ = 0; 200 per m): any lead, with the calibrated gate;
+  threshold (0.4·1[dose > 5]; 200 per m): dose is a lead; weak interaction
+  (part B's 0.25 term; 100 per m): dose × ph highlighted by the interaction
+  screen of the 500-tree forest (no gate, as in Validation 29 part B).
+- *Decision rule:* 0.5 is proposed as the 1.2.0 default only if (1) all 17
+  graded checks of Validation 29 pass with 0.5; (2) with 0.5 the null
+  false-lead rate is ≤ 0.10 with exact upper bound ≤ 0.15 at 20 and 40
+  studies; (3) threshold power with 0.5 is not lower than with √p by more
+  than 0.02; (4) weak-interaction power with 0.5 is higher than with √p at
+  20 and 40 studies. The default is not changed without the maintainer's
+  agreement.
+- *Seeds:* data seeds 470000–471199 (null), 480000–481199 (threshold),
+  490000–491099 (interaction); the gate's null datasets data seed + 5000 + b.
+  Smoke test: base 700000, not part of the results.
+- *Run time:* 20.9 CPU-hours for 1,000 paired datasets (about 7 h on 4
+  processes); per dataset and setting 6–11 s (null), 81–89 s (threshold),
+  1–2 s (interaction). The two settings took the same time.
+
+Results (x/n and exact 95% interval; "only" counts paired datasets where
+one setting succeeded and the other did not):
+
+| Measure | Studies | √p (2 of 6) | 0.5 (3 of 6) | Difference | only 0.5 / only √p |
+|---|---|---|---|---|---|
+| null: any lead | 20 | 0.040 (0.017–0.077) | 0.055 (0.028–0.096) | +0.015 | 3 / 0 |
+| null: any lead | 40 | 0.035 (0.014–0.071) | 0.025 (0.008–0.057) | −0.010 | 0 / 2 |
+| threshold: dose a lead | 20 | 1.00 (0.982–1) | 1.00 (0.982–1) | 0 | 0 / 0 |
+| threshold: dose a lead | 40 | 1.00 (0.982–1) | 1.00 (0.982–1) | 0 | 0 / 0 |
+| weak interaction found | 20 | 0.27 (0.186–0.368) | 0.47 (0.369–0.572) | +0.20 | 21 / 1 |
+| weak interaction found | 40 | 0.69 (0.590–0.779) | 0.87 (0.788–0.929) | +0.18 | 18 / 0 |
+
+- *Validation 29 with 0.5* (rule 1; `ML_FOREST_MAX_FEATURES = 0.5` set
+  after Cell 1b, same seeds as the app's run): 17 PASS, 7 INFO, 9.6 min.
+  Part B, additive truth: 3 false pairs of 120 (0.025); part E: any lead in
+  1 of 20 null datasets.
+- *Outcome under the rule:* all four rules hold, so 0.5 is **proposed** as
+  the 1.2.0 default. The default stays √p until the maintainer agrees.
+- *Gate pass rate on null data:* 0.040 / 0.035 (√p) and 0.055 / 0.025
+  (0.5); mean gate R² on threshold data 0.457 / 0.495 (√p) and 0.485 /
+  0.506 (0.5).
+- *Weak-interaction power* is lower here than in the pilot (√p 0.27 against
+  0.45, 0.5 0.47 against 0.85, at 20 studies); the pilot had 20 replicates.
+
 ### 4.2 Unit tests (Validation 11, pytest)
 
 The filter `-k "ml_ and not spline"` selects 31 tests, but 3 of them are
@@ -1486,11 +1536,14 @@ tuning in a session where it is unavailable stops with a note.
    all, i.e. bagged trees). `min_samples_leaf = 3` counts rows, so a leaf can
    hold one study. MetaForest (Van Lissa 2020) uses R's p/3; with the 6
    coded columns of Validation 29, p/3 also tries 2 columns, like √p. The
-   number of columns per split has been studied here only in the pilot below
-   and in Validation 29 (which passes with √p, 4.1); `min_samples_leaf` and
-   the number of trees have not been varied. A full Validation 29 run with
-   `max_features = 0.5`, with its decision rule written first, is planned
-   (6.6).
+   number of columns per split has been studied in the pilot below, in
+   Validation 29 (which passes with √p and with 0.5) and in Validation 29f
+   (4.1); `min_samples_leaf` and the number of trees have not been varied.
+   Validation 29f, with its decision rule written first, met all four rules
+   for 0.5: null false-lead rate 0.055 and 0.025 at 20 and 40 studies, the
+   threshold found in every dataset, weak-interaction power 0.47 and 0.87
+   against 0.27 and 0.69 with √p. 0.5 is proposed for 1.2.0; the default
+   stays √p until the maintainer agrees.
 
    **Offline pilot of `max_features`** (not part of Validation 29; same data
    and Step 16 forest as part B and part A of Validation 29, 20 replicates
@@ -1511,8 +1564,8 @@ tuning in a session where it is unavailable stops with a note.
    counts are too small (2–3 of 120) to separate the settings. The step size
    is a max − min range, so it grows with noise wiggles as well as with a
    sharper step. The null lead rule (part E) was not piloted with 0.5 or 0.7.
-   'sqrt' is kept for 1.1.0; a change would be decided before, not after, a
-   full Validation 29 run with the new setting.
+   'sqrt' is kept for 1.1.0. Validation 29f (4.1) replaced the pilot with a
+   pre-registered paired run.
 7. **Imputation.** Missing moderators are median- or 'Missing'-imputed
    inside the pipeline, with no missingness indicator for numeric moderators.
    SHAP then attributes the imputed value. Step 16 uses all rows; Step 16b
@@ -1657,9 +1710,9 @@ tuning in a session where it is unavailable stops with a note.
    permutation (shuffle a study-level moderator across studies, not rows) is
    a cheaper option that fixes the estimand but not the extrapolation that
    Hooker et al. (2021) describe.
-4. A full Validation 29 run, plus the fresh-seed null run of Validation 29b,
-   with `max_features = 0.5`, with the decision rule written before the run
-   (6.2, item 6); and a comparison with Wright & König's (2019) a priori
+4. (Done: Validation 29 and Validation 29f with `max_features = 0.5`, rule
+   written before the run; all four rules hold and 0.5 is proposed, pending
+   the maintainer's decision; 6.2, item 6.) A comparison with Wright & König's (2019) a priori
    ordering of levels (6.2, item 5). Both planned for 1.2.0.
 5. (Done in 1.1.0: one-hot coding.) Compare with a fold-fitted target
    encoding for many-level moderators.

@@ -1477,7 +1477,10 @@ CPU-hours) compared two stricter lead gates and chose the calibrated one;
 **Validation 29e** (also opt-in; about 34 CPU-hours) checks that gate with
 heavy-tailed or skewed study effects, uneven within-study noise, shared
 control groups and missing moderators (false leads 2.5–7% in every
-setting with 15–40 studies). None of them is part of the summary.
+setting with 15–40 studies); **Validation 29f** (also opt-in; about 21
+CPU-hours) compares the forest trying 3 instead of 2 of 6 columns per
+split (same false-lead rate and threshold power, weak interaction found
+more often). None of them is part of the summary.
 
 The summary cell exports the results, with package versions, to
 `cometa_validation_results.json`.

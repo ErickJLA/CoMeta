@@ -60,6 +60,11 @@ All notable changes to CoMeta will be documented in this file.
   data at 20 and 40 studies, with the calibrated gate: false leads, power
   for a threshold and for the weak interaction. Its decision rule was fixed
   before the run; the default stays √p unless the maintainer agrees.
+  Result (1,000 paired datasets, plus Validation 29 with 0.5: 17 PASS): all
+  four rules hold. Null false leads 0.055 and 0.025 (√p 0.040 and 0.035) at
+  20 and 40 studies; threshold found in every dataset with both; weak
+  interaction found in 0.47 and 0.87 (√p 0.27 and 0.69). 0.5 is proposed
+  for 1.2.0; not adopted yet.
 - **Calibrated lead gate** (Step 16): a moderator can be a lead only when the
   forest's repeated-split cross-validated R² is > 0 and above the same R² on
   each of 19 datasets simulated from the intercept-only three-level model,
