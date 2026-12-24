@@ -130,7 +130,7 @@ def main():
             kinds.setdefault(t[0], t)
         for t in kinds.values():
             t0 = time.time()
-            rec = f('task')(*t, base=700_000 if name == 'v29f' else 600_000 if name == 'v29e' else 800_000)
+            rec = f('task')(*t, base={'v29e': 600_000, 'v29f': 700_000, 'v29g': 1_200_000}[name])
             print('SMOKE', t, round(time.time() - t0, 1), 's', json.dumps(rec, default=str)[:300], flush=True)
     else:
         sys.exit(f"{name} needs an action: worker, pool or smoke")

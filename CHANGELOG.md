@@ -55,6 +55,21 @@ All notable changes to CoMeta will be documented in this file.
   reporting rule was fixed before the run. Result: every setting holds
   (false-lead rate 0.025–0.070, largest exact upper bound 0.115); power
   1.00 for a 0.4 step at 20 and 40 studies, 0.62 and 0.905 for a 0.2 step.
+- **Drop-one importance** (Step 16): for each moderator, the loss in the
+  lead gate's cross-validated R² when the forest is refitted without it
+  (same 5 × 5 study folds and seed, so paired; Lei et al. 2018). Shown
+  beside permutation importance in the Detailed Statistics, a new Explain
+  figure ("Importance: permutation and drop-one"), the Excel report and the
+  Methods and Results text, with the caveat that it measures a moderator's
+  unique contribution (two moderators that stand in for each other can both
+  look unimportant). It is not used by the lead rule. It adds 4 × 25 fits of
+  200 trees for 4 moderators: 13 s on the Curtis example, 17 s with 40
+  studies and 5 moderators.
+- **Validation 29g (long, opt-in)**: drop-one against permutation
+  importance at 20 and 40 studies, 200 datasets per design: a threshold in
+  dose, and the same with an irrelevant `dose2` correlated with dose
+  (ρ ≈ 0.7). Its reporting rule was fixed before the run; which importance
+  Step 16 shows first is not changed without the maintainer's agreement.
 - **Run scripts** for Validations 29c to 29f in `validation/scripts/`
   (`run_validation.py`: run, split across processes, pool), with the seeds,
   run times and the commit each result was made at.

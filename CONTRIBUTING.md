@@ -99,7 +99,7 @@ Steps 7–24 "Save analysis" → project file (data versions + named analyses:
 | **17–20. Publication bias** | Egger, trim-and-fill, PET-PEESE, time-lag test, the overview of all of them (19c), funnel plot. |
 | **21–26. Sensitivity and complementary analyses** | Leave-one-out, Baujat, cumulative meta-analysis, maps, trends. |
 | **27. Project File** | Project manager, warnings log. |
-| **🧪 Validation cells** | R setup, Validations 1–29 and 29b–29f (Python vs R, and Monte Carlo checks; 29 simulates data for the machine-learning steps; 29b–29f are opt-in long runs of hours, off by default; `validation/scripts/` runs them headless across processes), Validation 11 (unit tests), summary and export. |
+| **🧪 Validation cells** | R setup, Validations 1–29 and 29b–29g (Python vs R, and Monte Carlo checks; 29 simulates data for the machine-learning steps; 29b–29g are opt-in long runs of hours, off by default; `validation/scripts/` runs them headless across processes), Validation 11 (unit tests), summary and export. |
 
 ### 2.2 The keys in `ANALYSIS_CONFIG`
 
