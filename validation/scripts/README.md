@@ -28,6 +28,17 @@ python run_validation.py v29
 `--max-features sqrt` (or a fraction) overrides the forest's columns per split
 for the run.
 
+Every unit test (Validation 11), with the cells the tests check loaded first
+(Steps 8–9, 12, 14, 16, 16b and 19, on the Curtis example data):
+
+```bash
+python run_validation.py unit
+```
+
+It prints pytest's log and exits with 0 only when every test passes. In Colab,
+Validation 11 skips the tests of a step that has not been run in the session,
+with the reason in the log and in the banner.
+
 A long validation, split across K processes (here 4), each in its own terminal
 or in the background:
 

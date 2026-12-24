@@ -1,4 +1,5 @@
-"""Run CoMeta's long validations (29, 29c, 29d, 29e, 29f, 29g) headless.
+"""Run CoMeta's long validations (29, 29c, 29d, 29e, 29f, 29g) and the unit
+tests (Validation 11) headless.
 
 The notebook is the source of truth: this script runs its setup cells, the
 Step 16 cell and the chosen validation cell in an IPython shell, then calls
@@ -8,6 +9,7 @@ the cell's own functions. See README.md in this folder.
     python run_validation.py v29e worker I K   [--out DIR] [--max-features sqrt]
     python run_validation.py v29e pool         [--out DIR]
     python run_validation.py v29e smoke                      (29e, 29f, 29g)
+    python run_validation.py unit                            (Validation 11, every test)
 """
 import argparse, glob, json, os, sys, time
 
@@ -27,7 +29,16 @@ TITLES = {                         # each cell is found by the start of its titl
     'v29e': '#@title 🧪 Validation 29e',
     'v29f': '#@title 🧪 Validation 29f',
     'v29g': '#@title 🧪 Validation 29g',
+    'step8': '#@title ⚙️ 8. Subgroup Analysis: Configuration',
+    'step9': '#@title 🔬 9. Subgroup Analysis: Execution',
+    'step12': '#@title 📈 12. Meta-Regression',
+    'step14': '#@title 📈📈 14. Non-Linear Spline',
+    'step19': '#@title 📉 19. Publication Bias: PET-PEESE',
+    'vimports': '#@title 🧪 Validation: Imports',
+    'unit': '#@title 🧪 Validation 11:',
 }
+# cells whose code the unit tests check (the test cell skips, with a reason, the tests of a step not run)
+UNIT_CELLS = ['step8', 'step9', 'step12', 'step14', 'step16', 'step16b', 'step19']
 RUN_FLAG = {'v29c': 'if V29C_RUN:', 'v29d': 'if V29D_RUN:', 'v29e': 'if V29E_RUN:',
             'v29f': 'if V29F_RUN:', 'v29g': 'if V29G_RUN:'}
 NEEDS = {'v29c': ['step16', 'step16b', 'v29'], 'v29d': ['step16', 'v29'], 'v29e': ['step16'],
@@ -79,7 +90,7 @@ def progress(j, n, el, t):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('validation', choices=['v29', 'v29c', 'v29d', 'v29e', 'v29f', 'v29g'])
+    ap.add_argument('validation', choices=['v29', 'v29c', 'v29d', 'v29e', 'v29f', 'v29g', 'unit'])
     ap.add_argument('action', nargs='?', default='run', choices=['run', 'worker', 'pool', 'smoke'])
     ap.add_argument('i', nargs='?', type=int, help='worker index, 0 to K-1')
     ap.add_argument('k', nargs='?', type=int, help='number of workers')
@@ -88,6 +99,22 @@ def main():
     a = ap.parse_args()
     name, out = a.validation, os.path.abspath(a.out)
     os.makedirs(out, exist_ok=True)
+
+    if name == 'unit':                         # every unit test, with the cells they check loaded
+        sh.run_cell("ANALYSIS_CONFIG = {}")
+        for i in SETUP_CELLS:
+            run(''.join(nb['cells'][i]['source']), f"cell {i}", must=False)
+        run(open(os.path.join(os.path.dirname(__file__), 'fixture_curtis.py')).read(), 'fixture')
+        run(cell('vimports'), 'validation imports', must=False)
+        for dep in UNIT_CELLS:
+            run(cell(dep), dep)
+        src = cell('unit').replace('ipytest.run("-vv", "--color=yes", "-rs")',
+                                   'ipytest.run("-q", "--color=no", "-rs", "-p", "no:cacheprovider")')
+        t0 = time.time()
+        r = sh.run_cell(src)                   # not captured: pytest's summary is the output
+        code = sh.user_ns.get('exit_code')
+        print('UNIT exit code', code, 'in', round(time.time() - t0, 1), 's')
+        sys.exit(0 if r.success and code == 0 else 1)
 
     if name == 'v29':                          # the 15-minute validation, with the Curtis data loaded first
         ns = setup('step16', a.max_features)

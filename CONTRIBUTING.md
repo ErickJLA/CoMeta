@@ -441,7 +441,13 @@ against that.
 with pytest. Add a test for each bug you fix (one that fails before your fix
 and passes after) and for each new function. Tests should be small, fast and
 use made-up data or published values (e.g. a number taken from R, with the
-R call in the docstring).
+R call in the docstring). A test of code defined in a step's cell (not in
+Cells 1 and 1b) needs that step to have been run: guard it with a skip that
+names the step (`_NEEDS_SUBGROUP`, `_NEEDS_METAREG`, ... made by
+`_needs_step(name, step)` in the test cell). Skipped tests are listed with
+their reason, and the banner names the steps to run. Headless,
+`python validation/scripts/run_validation.py unit` loads every such step and
+runs the whole suite.
 
 ---
 
