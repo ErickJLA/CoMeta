@@ -1,0 +1,140 @@
+"""Run CoMeta's long validations (29, 29c, 29d, 29e, 29f, 29g) headless.
+
+The notebook is the source of truth: this script runs its setup cells, the
+Step 16 cell and the chosen validation cell in an IPython shell, then calls
+the cell's own functions. See README.md in this folder.
+
+    python run_validation.py v29  [--max-features 0.5]
+    python run_validation.py v29e worker I K   [--out DIR] [--max-features sqrt]
+    python run_validation.py v29e pool         [--out DIR]
+    python run_validation.py v29e smoke                      (29e, 29f, 29g)
+"""
+import argparse, glob, json, os, sys, time
+
+import matplotlib
+matplotlib.use('Agg')
+from IPython.core.interactiveshell import InteractiveShell
+from IPython.utils.capture import capture_output
+
+REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
+SETUP_CELLS = range(1, 10)        # setup and data cells; cells 7 and 8 need a dataset and fail harmlessly
+TITLES = {                         # each cell is found by the start of its title, not by its position
+    'step16': '#@title 🌳 16. Exploratory Meta-Forest',
+    'step16b': '#@title 🏁 16b. Predictive Benchmark',
+    'v29': '#@title 🧪 Validation 29:',
+    'v29c': '#@title 🧪 Validation 29c',
+    'v29d': '#@title 🧪 Validation 29d',
+    'v29e': '#@title 🧪 Validation 29e',
+    'v29f': '#@title 🧪 Validation 29f',
+    'v29g': '#@title 🧪 Validation 29g',
+}
+RUN_FLAG = {'v29c': 'if V29C_RUN:', 'v29d': 'if V29D_RUN:', 'v29e': 'if V29E_RUN:',
+            'v29f': 'if V29F_RUN:', 'v29g': 'if V29G_RUN:'}
+NEEDS = {'v29c': ['step16', 'step16b', 'v29'], 'v29d': ['step16', 'v29'], 'v29e': ['step16'],
+         'v29f': ['step16', 'v29'], 'v29g': ['step16', 'v29']}
+OUT_FILES = {'v29c': 'v29c_w{i}.jsonl', 'v29d': 'v29d_w{i}.jsonl', 'v29e': 'v29e_w{i}.jsonl',
+             'v29f': 'v29f_w{i}.jsonl', 'v29g': 'v29g_w{i}.jsonl'}
+
+sh = InteractiveShell.instance()
+nb = json.load(open(os.environ.get('COMETA_NB', os.path.join(REPO, 'CoMeta.ipynb')), encoding='utf-8'))
+
+
+def cell(name):
+    hits = [''.join(c['source']) for c in nb['cells'] if ''.join(c['source']).startswith(TITLES[name])]
+    if len(hits) != 1:
+        sys.exit(f"found {len(hits)} cells titled {TITLES[name]!r}")
+    return hits[0]
+
+
+def run(src, what, must=True):
+    with capture_output():                     # the cells' widgets and messages are not needed here
+        r = sh.run_cell(src, silent=True)
+    if not r.success and must:
+        sys.exit(f"{what} failed: {r.error_in_exec or r.error_before_exec}")
+    return r.success
+
+
+def setup(name, max_features=None):
+    sh.run_cell("ANALYSIS_CONFIG = {}")
+    for i in SETUP_CELLS:
+        run(''.join(nb['cells'][i]['source']), f"cell {i}", must=False)
+    for dep in NEEDS.get(name, ['step16']):
+        src = cell(dep)
+        if dep == 'v29':                       # definitions only: stop before the run
+            src = src[:src.index('v29_results = _v29_main()')]
+        run(src, dep)
+    if max_features is not None:               # e.g. 'sqrt' to repeat a run made before 0.5 was the default
+        mf = max_features if max_features == 'sqrt' else float(max_features)
+        sh.user_ns['ML_FOREST_MAX_FEATURES'] = mf
+    if name in RUN_FLAG:
+        src = cell(name)
+        run(src[:src.index(RUN_FLAG[name])], name)
+    print('ML_FOREST_MAX_FEATURES =', sh.user_ns.get('ML_FOREST_MAX_FEATURES'), flush=True)
+    return sh.user_ns
+
+
+def progress(j, n, el, t):
+    print(f"{j}/{n} {t} {el / 60:.1f} min", flush=True)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('validation', choices=['v29', 'v29c', 'v29d', 'v29e', 'v29f', 'v29g'])
+    ap.add_argument('action', nargs='?', default='run', choices=['run', 'worker', 'pool', 'smoke'])
+    ap.add_argument('i', nargs='?', type=int, help='worker index, 0 to K-1')
+    ap.add_argument('k', nargs='?', type=int, help='number of workers')
+    ap.add_argument('--out', default='.', help='folder for the record files (default: here)')
+    ap.add_argument('--max-features', default=None, help="'sqrt' or a fraction; default: the notebook's")
+    a = ap.parse_args()
+    name, out = a.validation, os.path.abspath(a.out)
+    os.makedirs(out, exist_ok=True)
+
+    if name == 'v29':                          # the 15-minute validation, with the Curtis data loaded first
+        ns = setup('step16', a.max_features)
+        run(open(os.path.join(os.path.dirname(__file__), 'fixture_curtis.py')).read(), 'fixture')
+        if a.max_features is not None:         # the fixture reruns no cell, but set it again to be sure
+            ns['ML_FOREST_MAX_FEATURES'] = a.max_features if a.max_features == 'sqrt' else float(a.max_features)
+        t0 = time.time()
+        run(cell('v29'), 'Validation 29')
+        import pandas as pd
+        pd.set_option('display.width', 250); pd.set_option('display.max_colwidth', 120)
+        res = ns['v29_results']
+        print(res.drop(columns=['criterion']).to_string())
+        print('NOTES', res.attrs.get('notes'))
+        print('STATUS', res['status'].value_counts().to_dict(), 'TOTAL', round(time.time() - t0, 1), 's')
+        return
+
+    ns = setup(name, a.max_features)
+    p = name[1:]                               # 'v29e' -> '29e', function prefix _v29e_
+    f = lambda s: ns[f'_v{p}_{s}']
+    if a.action == 'worker':
+        if a.i is None or a.k is None:
+            sys.exit('worker needs I and K')
+        own = os.path.join(out, OUT_FILES[name].format(i=a.i))
+        if name in ('v29c', 'v29d'):           # these two write to one file and do not skip done records
+            n = f('worker')(a.i, a.k, own, progress)
+        else:                                  # these skip any task already recorded in any worker's file
+            others = [q for q in glob.glob(os.path.join(out, OUT_FILES[name].format(i='*'))) if q != own]
+            n = f('worker')(a.i, a.k, [own] + others, progress)
+        print('WORKER DONE', a.i, n, flush=True)
+    elif a.action == 'pool':
+        recs = f('load')(sorted(glob.glob(os.path.join(out, OUT_FILES[name].format(i='*')))))
+        S = f('summary')(recs)
+        print(f('report')(S))
+        json.dump(S, open(os.path.join(out, f'{name}_pooled.json'), 'w'), indent=1, default=str)
+        print('POOLED', len(recs), '->', os.path.join(out, f'{name}_pooled.json'))
+    elif a.action == 'smoke':                  # one task of each kind, on seeds no result uses
+        tasks = f('tasks')()
+        kinds = {}
+        for t in tasks:
+            kinds.setdefault(t[0], t)
+        for t in kinds.values():
+            t0 = time.time()
+            rec = f('task')(*t, base=700_000 if name == 'v29f' else 600_000 if name == 'v29e' else 800_000)
+            print('SMOKE', t, round(time.time() - t0, 1), 's', json.dumps(rec, default=str)[:300], flush=True)
+    else:
+        sys.exit(f"{name} needs an action: worker, pool or smoke")
+
+
+if __name__ == '__main__':
+    main()

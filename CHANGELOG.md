@@ -55,6 +55,9 @@ All notable changes to CoMeta will be documented in this file.
   reporting rule was fixed before the run. Result: every setting holds
   (false-lead rate 0.025–0.070, largest exact upper bound 0.115); power
   1.00 for a 0.4 step at 20 and 40 studies, 0.62 and 0.905 for a 0.2 step.
+- **Run scripts** for Validations 29c to 29f in `validation/scripts/`
+  (`run_validation.py`: run, split across processes, pool), with the seeds,
+  run times and the commit each result was made at.
 - **Validation 29f (long, opt-in)**: Step 16's forest with 3 of 6 coded
   columns per split (`max_features = 0.5`) against √p, paired on the same
   data at 20 and 40 studies, with the calibrated gate: false leads, power
@@ -224,6 +227,20 @@ All notable changes to CoMeta will be documented in this file.
   same choice every run, off by default, skipped below 20 studies).
 
 ### Changed
+- **Step 16 forest: half of the columns per split.** Each split now tries
+  half of the coded columns (`ML_FOREST_MAX_FEATURES = 0.5`) instead of √p.
+  Validation 29f compared the two on 1,000 paired datasets, with its rule
+  written before the run: the same false-lead rate and threshold power, and
+  the weak interaction found more often (0.47 against 0.27 with 20 studies,
+  0.87 against 0.69 with 40). This changes the meta-forest's numbers in
+  Steps 16 and 16b. It was validated with 6 coded columns only; with many
+  more, the trees are more alike (docs/ML_AUDIT.md 6.2, item 6).
+- **Power note below 40 studies.** The "What to do next" card, the Detailed
+  Statistics and the Results text of Step 16 say "No lead does not mean no
+  effect: with about 20 studies, weak moderator effects and interactions are
+  often missed." The interaction screen (Detailed Statistics and the SHAP
+  dependence caption) says the same of interactions. Validation 29e: a 0.2
+  step was a lead in 62% of datasets with 20 studies.
 - **Step 16 and 16b meta-forest: one-hot coded categorical moderators and
   √p columns per split.** Categorical moderators were coded as integers in
   alphabetical order, so the trees split them as if ordered and the result

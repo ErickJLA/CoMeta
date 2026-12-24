@@ -595,7 +595,7 @@ percent change.
 
 **Step 16 – Exploratory Meta-Forest.** A random forest that ranks many
 moderators by their importance, with cross-validation by study. Each split
-tries √p of the p columns, and categorical moderators are one-hot coded (one
+tries half of the p columns, and categorical moderators are one-hot coded (one
 column per level), so the forest does not treat levels as ordered and does
 not depend on what the levels are called. Use it to
 explore which moderators may matter, then test them with Steps 9 or 12. It is
@@ -658,11 +658,13 @@ their spread. When the forest predicts held-out studies no better than their
 mean (cross-validated R² ≤ 0), the dashboard card, a note above every
 figure of the Explain tab (SHAP, ALE, partial dependence), each caption and
 the text say that these patterns may be noise. In simulations (Validation
-29) the screen found a true two-way interaction in every dataset and a
-weaker one in about half (9 of 20). With additive effects it highlighted
-about 2% of all possible pairs; the share of datasets with at least one false lead was 3 to
-20 in 100, depending on the design and the seed. Test a highlighted pair
-before reporting it.
+29) the screen found a true two-way interaction in every dataset. A weaker
+one was found in 17 of 20 datasets with 40 studies; on 100 datasets each
+(Validation 29f), in 47% with 20 studies and 87% with 40. So with few
+studies, no highlighted interaction does not mean no interaction. With
+additive effects it highlighted about 2% of all possible pairs; the share
+of datasets with at least one false lead was 3 to 20 in 100, depending on
+the design and the seed. Test a highlighted pair before reporting it.
 The SHAP figures need the `shap` package; without it, ALE and partial
 dependence are still shown. The **Detailed Statistics** list every SHAP
 summary and the interaction screen, and an Excel report (*Permutation
@@ -1197,7 +1199,8 @@ weights 1/(vᵢ + τ²), with τ² the total heterogeneity of the overall model
 (τ² + σ² for a three-level model).
 - *Meta-forest*: a random forest whose trees are grown on bootstrap samples
   of whole studies (Van Lissa, 2020; scikit-learn, Pedregosa et al., 2011),
-  with √p columns tried per split and one-hot coded categorical moderators
+  with half of the columns tried per split (chosen over √p by Validation
+  29f) and one-hot coded categorical moderators
   (SHAP values of a moderator's level columns are summed).
 - *Leads*: a moderator is flagged for post hoc testing only when the
   cross-validated R² (mean over 5 repeated 5-fold study splits) is > 0 and
@@ -1230,10 +1233,10 @@ Validation 29 checks the methods on simulated three-level data. Over 20
 datasets each:
 - *Threshold*: SHAP, ALE and partial dependence all placed a threshold at
   dose 5 within ±1 every time (mean location 5.0). The curves rose by
-  about 0.39 (max − min) for a true step of 0.4.
+  about 0.44 (max − min) for a true step of 0.4.
 - *Interactions*: a true interaction was found in 20 of 20 datasets and a
-  weaker one in 9 of 20; with additive effects 1.7% of all pairs were
-  highlighted (2 datasets in 20 had one false lead).
+  weaker one in 17 of 20; with additive effects 2.5% of all pairs were
+  highlighted (3 datasets in 20 had one false lead).
 - *Prediction interval*: the 95% CV+ interval covered 96.5–97.8% of new
   studies for all three models (slightly conservative).
 - *Leakage*: with no moderator effect and a moderator that only identifies
@@ -1250,6 +1253,10 @@ datasets each:
   the leads says so, and a matching caution accompanies the Step 16b
   verdict "the primary tree model predicts better" (wrong in 7.5–16.5% of
   simulated datasets with no moderator effect, at 15–30 studies).
+- *Power*: the calibrated gate costs power on weak effects. A weak step
+  (0.2) in dose was a lead in 62% of datasets with 20 studies and 90.5%
+  with 40 (Validation 29e). Below 40 studies Step 16 says that no lead does
+  not mean no effect.
 
 ### References
 
