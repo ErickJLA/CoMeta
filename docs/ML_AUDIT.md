@@ -252,7 +252,15 @@ model is the training-fold mean, whose R² is 0 by definition.
   half as often (0.31–0.35 against 0.58–0.67).
 - *Displays (drop-one first):* dashboard card 1, drop-one bars (mean,
   smallest to largest drop, "lead" beside each lead), with the permutation
-  bars below under "Permutation importance (used for the leads)"; Detailed
+  bars below under "Permutation importance (used for the leads)". When the
+  lead gate fails, card 1 shows no drop-one bars, only "The forest does not
+  predict held-out studies better than their mean, so its importance values
+  aren't meaningful here; see the Explain tab for details." (When the gate
+  R² is > 0 but not above every null dataset, the sentence reads "… better
+  than it does on data simulated with no moderator effect …".) The
+  permutation bars stay, under the weak-fit caution. The summary above the
+  cards then also leaves out the sentence naming the moderator with the
+  largest drop; Detailed
   Statistics (section "Drop-one importance" before "Permutation
   importance": method, then each moderator as mean drop, range, repeats with
   a drop > 0); an Explain figure, "Importance: drop-one and permutation"
@@ -1827,7 +1835,13 @@ tuning in a session where it is unavailable stops with a note.
    can miss moderators that stand in for each other. Validation 29g (4.1)
    compares the two: drop-one credited an irrelevant correlated moderator
    (ρ ≈ 0.7) about half as often, and neither measure lost a strong step
-   to substitution; stronger correlations were not tested.
+   to substitution; stronger correlations were not tested. *A positive drop
+   alone is not evidence of a real moderator.* With no effect, moderators
+   had mean drops of up to +0.033 even with a good fit (Validation 29g:
+   site, 20 studies, mean gate R² 0.49; noise, ph and site ranged from
+   −0.007 to +0.033). With a poor fit (R² < 0) a random moderator can have
+   the largest drop of all (Curtis: +0.117; 2.1). A noise reference is
+   planned (6.6, A7).
 9. **Interaction screen.**
    - `approximate_interactions` sees frequency-ordered level positions for
      categoricals (2.4).
@@ -1983,6 +1997,16 @@ Validations 29b–29g.
    and leads given to irrelevant correlated moderators. Its decision rule
    would be committed before the run, and the lead rule changes only with
    the maintainer's agreement.
+
+7. **A noise reference for drop-one.** For each moderator, the drop of a
+   shuffled copy of it, added to the forest beside the moderators (shuffled
+   across studies for a study-level moderator), on the same folds and seed.
+   It would show what a moderator with that distribution and no effect
+   loses, given the forest's fit, and would be drawn as a dashed line in
+   the importance figure. It costs one more refit per moderator. It needs
+   its own pre-registered check: how often a no-effect moderator stays
+   below its reference, and how often a real one exceeds it, at 20 and 40
+   studies, with good and poor fits.
 
 **B. Open questions** (not scheduled).
 1. Study-level permutation (shuffle a study-level moderator across studies,

@@ -32,6 +32,10 @@ Run each dataset that is listed. "<40" means check with `check_25_studies.csv`
       beside each lead (≥40).
 - [ ] "Permutation importance (used for the leads)" follows below, with the
       consistent / unstable / none legend.
+- [ ] Curtis (gate not passed): no drop-one bars; instead "The forest does
+      not predict held-out studies better than their mean, so its importance
+      values aren't meaningful here; see the Explain tab for details." The
+      permutation bars follow, under the ⚠️ weak-fit caution.
 - [ ] ℹ️ The strongly-associated note names `dose` and `dose_copy` with
       Spearman ρ ≥ 0.7, and is absent on Curtis (its largest association is
       0.43).
@@ -72,6 +76,8 @@ Run each dataset that is listed. "<40" means check with `check_25_studies.csv`
       the weight (none of these datasets should show it).
 
 **Detailed Statistics**
+- [ ] Curtis: the drop-one section keeps its table and has a "Caution: weak
+      fit" row ("… may describe noise …").
 - [ ] The "Drop-one importance" section comes before "Permutation
       importance": a method row ("the primary importance display"), one row
       per moderator, then "Strongly associated moderators" (≥40),
@@ -173,8 +179,11 @@ Use Curtis with `method` as the subgroup in Steps 8–9 and `time` in Step 12.
       with the SKIPPED lines and their reasons.
 - [ ] Validation 11 after running every step: all tests pass and there is no
       skip line.
-- [ ] Validation 29 (about 10–11 min on Colab's CPU; budget 15 min): 17 PASS
-      and 7 INFO, or INCOMPLETE parts if the budget runs out.
+- [ ] Validation 29: 17 PASS and 7 INFO. **Time it in Colab** (the cell's
+      summary line gives the run time and the minutes per part; 12.6 min
+      headless on the last run). If it exceeds 15 minutes, or any part is
+      INCOMPLETE, report the time per part to the maintainer before the
+      release.
 - [ ] Validations 29b–29g: each is off by default and prints that it was
       skipped; none enters the validation summary.
 - [ ] Validation summary and export list Validation 11 and 29.
