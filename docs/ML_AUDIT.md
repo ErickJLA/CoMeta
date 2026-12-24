@@ -1,10 +1,16 @@
-# CoMeta 1.1.0 machine-learning module: technical audit
+# CoMeta 1.2.0 machine-learning module: technical audit
 
 For a methodological reviewer who has not read the notebook. It describes
 what the code does (branch `ML-Cometa`, December 2026): the statistics, the
 algorithms, the constants and the edge cases. Interface code is left out.
 Function names refer to `CoMeta.ipynb`. Cell 1b is the shared engine; Step 16
 and Step 16b are cells of their own.
+
+Version labels: 1.1.0 was never released. In this audit "1.1.0" marks the
+first stage of the work since 1.0.1 (one-hot coding, the repeated-split
+lead rule) and "1.2.0" the second (the calibrated gate, `max_features =
+0.5`, drop-one importance); both are released together as 1.2.0
+(CHANGELOG).
 
 Notation:
 - *i* indexes effect sizes and *j* studies.
@@ -1495,11 +1501,11 @@ one measure succeeded and the other did not):
 
 ### 4.2 Unit tests (Validation 11, pytest)
 
-The filter `-k "ml_ and not spline"` selects 31 tests, but 3 of them are
+The filter `-k "ml_ and not spline"` selects 35 tests, but 3 of them are
 REML/ML *estimator* tests whose names contain "ml_"
 (`test_reml_estimator_zero_heterogeneity`,
 `test_reml_estimator_positive_heterogeneity`, `test_ml_underestimates_reml`).
-The machine-learning tests number **28**:
+The machine-learning tests number **32**:
 
 1. `round_sig_keeps_special_values`: 4-digit rounding is exact; 0 and NaN are
    kept; 1e-14 relative noise is removed.
@@ -1627,6 +1633,39 @@ The machine-learning tests number **28**:
     shows "No lead:" and "may describe noise" accordingly and the Detailed
     Statistics show the gate rows ("Null datasets beaten" only when null
     datasets were simulated).
+29. `drop_one_importance`: the full forest's R² per repeat equals the gate's
+    (`ml_forest_cv_r2`, same folds and seed), and each drop is exactly full
+    − reduced on the same folds (paired); 40 fits, 30 when the gate's R² is
+    reused; the table repeats exactly; two copies of one moderator both
+    have |drop| < 0.05; noise < 0.03; without the copy, a clear step has a
+    drop > 0.2 in both repeats; with one moderator the drop is the full
+    R²; the Detailed Statistics rows.
+30. `moderator_association_measures`: Spearman ρ equals scipy's and is
+    signed; Cramér's V is 1 for relabelled levels and small for independent
+    ones; the correlation ratio of ranks is 1 when the levels determine the
+    numeric moderator; incomplete pairs are dropped, and a constant
+    moderator or fewer than 3 pairs give None; pair order; the most
+    associated moderator; JSON-ready.
+31. `drop_one_stand_in_note_for_a_lead_with_drop_le_0`: leads with drop
+    0.000 and −0.02 get a note naming their most associated moderator (by
+    |value|, any measure); a lead with a positive drop and a non-lead get
+    none; with Step 16 run, the dashboard shows the notes, the "leads come
+    from the calibrated lead gate and permutation importance" sentence and
+    drop-one before permutation importance; the Detailed Statistics show
+    the drop-one section first, one "Lead …: drop ≤ 0" row per note and
+    the lead-source sentence.
+32. `drop_one_strong_pair_note`: |value| ≥ 0.7 (inclusive, either sign)
+    gives the note and 0.69 does not; with Step 16 run, the note is in the
+    importance figure's caption (drop-one panel first), on the dashboard
+    and in the Detailed Statistics, and absent below 0.7.
+
+**The whole suite** (142 tests): in Colab, Validation 11 runs the tests of
+the code in memory, so the tests of code defined in Steps 9, 12, 14 and 19
+(18 tests) are skipped, each with the step to run as the reason, when that
+step has not been run in the session; the banner names the steps. Headless,
+`python validation/scripts/run_validation.py unit` loads those steps and
+Steps 16 and 16b on the Curtis example data first: all 142 tests pass
+(commit `6fc737e`).
 
 Steps 16 and 16b also have end-to-end checks (UI driver scripts) outside the
 notebook (among them: the What-if default is the primary model, and a
@@ -1726,7 +1765,7 @@ tuning in a session where it is unavailable stops with a note.
    often. The calibrated lead gate controls false leads whatever this
    setting is: its null datasets are analysed with the same forest. So the
    open question for many columns is power and importance ranking, not
-   false leads. A check with about 8 moderators is planned (6.6).
+   false leads. A check with about 8 moderators is planned for 1.3.0 (6.6, A4).
 
    **Offline pilot of `max_features`** (not part of Validation 29; same data
    and Step 16 forest as part B and part A of Validation 29, 20 replicates
@@ -1822,8 +1861,8 @@ tuning in a session where it is unavailable stops with a note.
     boosted trees 0.885–0.95, meta-regression 0.905–0.94 when its linear
     form is right and as low as 0.03 when it is not. Under the rule written
     before the run, all three under-cover (below 0.90 at one or more
-    scenarios). Candidate fixes for 1.2.0, each to be checked by the same
-    cell before adoption: a bias-corrected (BCa) or studentised bootstrap,
+    scenarios). Candidate fixes, planned for 1.3.0 (6.6, A2), each to be
+    checked by the same cell before adoption: a bias-corrected (BCa) or studentised bootstrap,
     more trees per refit, or a calibration factor; and, for the
     meta-regression, the model-based interval from the REML fit (the
     prediction's standard error from the covariance of the fixed effects,
@@ -1874,64 +1913,82 @@ tuning in a session where it is unavailable stops with a note.
     normal random effects. Settings with 15–20 studies, weak signals and
     missing moderators would test the guardrails more directly.
 
-### 6.6 Suggested improvements, roughly in order of value
-1. **Calibrate the benchmark verdict** (for later; not implemented). With no
-   true moderator effect, Step 16b's verdict says that the primary tree
-   model predicts better in 7.5–21% of datasets below 40 studies
-   (Validation 29c, 3.5). The idea of the calibrated lead gate (2.5) could
-   apply: simulate null datasets from the intercept-only three-level model
-   and compare the observed ΔR² (tree model minus meta-regression) with
-   their ΔR² values. The cost is high: each null dataset needs the full
-   benchmark (every model, every repeat, and the nested tuning of the
-   boosted trees when it is on), so 19 null datasets multiply Step 16b's
-   run time by up to 20. The current verdict caution (3.5) stays until this
-   has its own pre-registered run.
-2. Add an uncertainty statement for R² and ΔR². A study-level bootstrap of
-   the out-of-fold losses is cheap, but it keeps the fitted models fixed, so
-   it ignores the variability of refitting and may understate the
+### 6.6 Planned work and open questions
+
+**A. Planned for 1.3.0.** Each item gets its own validation cell, with its
+design, decision rule and seeds committed before the first run, as for
+Validations 29b–29g.
+1. **Calibrated benchmark verdict.** With no true moderator effect, Step
+   16b's verdict says that the primary tree model predicts better in
+   7.5–21% of datasets below 40 studies (Validation 29c, 3.5). The idea of
+   the calibrated lead gate (2.5) could apply: simulate null datasets from
+   the intercept-only three-level model and compare the observed ΔR² (tree
+   model minus meta-regression) with theirs. The cost is high: each null
+   dataset needs the full benchmark (every model, every repeat, and the
+   nested tuning when it is on), so 19 null datasets multiply Step 16b's
+   run time by up to 20. The verdict caution (3.5) stays until then.
+2. **What-if confidence interval (B4).** The bootstrap CI under-covers
+   (6.4, item 18; Validation 29b). Candidates: a BCa or studentised
+   bootstrap, more trees per refit (e.g. 300), a calibration factor, and for
+   the meta-regression the model-based interval from the REML fit.
+   Validation 29b's design is the check.
+3. **Uncertainty for R² and ΔR² (B5).** A study-level bootstrap of the
+   out-of-fold losses is cheap, but it keeps the fitted models fixed, so it
+   ignores the variability of refitting and may understate the
    uncertainty. Bates, Hastie & Tibshirani (2021) showed that naive
    cross-validation intervals for prediction error can under-cover badly,
-   because the folds share training data, and proposed a nested CV estimate
-   of the variance. Whichever is chosen, its coverage should be checked by
-   simulation at 20–40 studies before it is adopted.
-3. (Done in 1.2.0: drop-one importance, shown beside permutation
-   importance; 2.1, 6.2 item 8; Validation 29g met its rule, and drop-one
-   is the primary display since 1.2.0.) Study-level
-   permutation (shuffle a study-level moderator across studies, not rows) is
-   a cheaper option that fixes the estimand but not the extrapolation that
-   Hooker et al. (2021) describe.
-4. (Done in 1.2.0: `max_features = 0.5` after Validation 29f; 6.2, item 6.)
-   Still to do: a comparison with Wright & König's (2019) a priori ordering
-   of levels (6.2, item 5); and a check of 0.5 against √p with many coded
-   columns: about 8 moderators, one of them a 5-level categorical (about 14
-   coded columns), at 20 and 40 studies, comparing power for a threshold
-   and a weak interaction, the importance ranking, and the false-lead rate
-   with the calibrated gate.
-5. (Done in 1.1.0: one-hot coding.) Compare with a fold-fitted target
-   encoding for many-level moderators.
-6. Use a fold-specific τ² for the weights.
-7. Use a variance-adaptive (normalised) CV+ interval, or one that adds the
-   new study's *v* explicitly.
-8. Show the gate R² with its range over the repeats next to the leads (the
-   dashboard and the Results text give the value, not the range), so users
-   see how close to 0 it was.
-9. Check the per-study weighting of the grouped CV+ interval against the
-   hierarchical construction of Lee, Barber & Willett (2026). That would turn
-   the assumption in 3.6 into a statement.
-10. A periodic long run of Validation 29 with 200 replicates per graded
+   because the folds share training data, and proposed a nested CV
+   estimate of the variance. Coverage to be checked at 20–40 studies before
+   adoption.
+4. **0.5 against √p with many coded columns.** About 8 moderators, one a
+   5-level categorical (about 14 coded columns), at 20 and 40 studies:
+   power for a threshold and a weak interaction, the importance ranking, and
+   the false-lead rate with the calibrated gate (6.2, item 6).
+5. **Drop-one where it is weakest.** Validation 29g used a partial stand-in
+   (ρ ≈ 0.7) and a strong effect, and saw no substitution. Repeat it with
+   a near-duplicate moderator (ρ ≈ 0.9) and with a weak effect (a 0.2 step),
+   at 20 and 40 studies: how often dose and its stand-in both fall to near 0
+   or below a noise moderator, and how often the stand-in note (2.1) names
+   the right partner.
+6. **Drop-one in the lead rule: a pre-registered study.** Leads now come
+   from the calibrated gate and permutation importance (positive in at least
+   4 of 5 folds); drop-one is displayed but not used. A study would compare
+   that rule with rules that use drop-one (e.g. drop > 0 in at least 4 of 5
+   repeats, alone or together with the current rule) on false leads (null
+   data, every Validation 29e setting), power (threshold and weak effects),
+   and leads given to irrelevant correlated moderators. Its decision rule
+   would be committed before the run, and the lead rule changes only with
+   the maintainer's agreement.
+
+**B. Open questions** (not scheduled).
+1. Study-level permutation (shuffle a study-level moderator across studies,
+   not rows): cheaper than drop-one; it fixes the estimand but not the
+   extrapolation that Hooker et al. (2021) describe (6.2, item 8).
+2. Wright & König's (2019) a priori ordering of levels against one-hot
+   coding (6.2, item 5), and a fold-fitted target encoding for many-level
+   moderators.
+3. A fold-specific τ² for the weights.
+4. A variance-adaptive (normalised) CV+ interval, or one that adds the new
+   study's *v* explicitly.
+5. The gate R² with its range over the repeats next to the leads (the
+   dashboard and the Results text give the value, not the range).
+6. The per-study weighting of the grouped CV+ interval against the
+   hierarchical construction of Lee, Barber & Willett (2026), which would
+   turn the assumption in 3.6 into a statement.
+7. A periodic long run of Validation 29 with 200 replicates per graded
    check. With 20 replicates, a rate of 1.00 only shows that the true rate
-   is above about 0.83 (one-sided 97.5% exact bound); 200 replicates would
-   give the audit firm numbers.
-11. Calibrate the Gower threshold by simulation, or report the distance
-    itself as a continuous measure.
-12. Extend Validation 29 to binary effect sizes and shared controls. (Fewer
-    studies and missing moderators: done in Validation 29c, 4.1.) Also
-    still open from that run: an interaction design whose moderator is not
-    filled with a value on its own threshold, and a comparison of median
-    filling with complete-case analysis in Step 16.
-13. (Done after review: Validation 29b, an opt-in long cell, measures the
-    coverage of the What-if confidence interval and confirms the lead rule
-    on 200 fresh null datasets; see 3.6 and 4.1.)
+   is above about 0.83 (one-sided 97.5% exact bound).
+8. A calibrated Gower threshold, or the distance itself as a continuous
+   measure.
+9. Validation 29 extended to binary effect sizes and shared controls; an
+   interaction design whose moderator is not filled with a value on its own
+   threshold; median filling against complete-case analysis in Step 16.
+
+**C. Done in 1.2.0** (formerly listed here): one-hot coding (6.2, item 5);
+drop-one importance, the primary display after Validation 29g (2.1); half
+of the columns per split after Validation 29f (6.2, item 6); Validation 29b
+(What-if CI coverage, the lead rule on fresh seeds; 3.6, 4.1); fewer studies
+and missing moderators (Validation 29c, 4.1).
 
 ---
 

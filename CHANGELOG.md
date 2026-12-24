@@ -2,7 +2,33 @@
 
 All notable changes to CoMeta will be documented in this file.
 
-## [1.1.0] - unreleased
+## [1.2.0] - unreleased
+
+The machine-learning release: Steps 16 and 16b and their validations. It was
+planned as 1.1.0, but 1.1.0 was never released, so every change made since
+1.0.1 is listed here under 1.2.0. Earlier drafts of the notebook and the
+audit say "1.1.0" for the first part of this work (one-hot coding, the
+lead rule) and "1.2.0" for the second (the calibrated gate, `max_features =
+0.5`, drop-one importance); both are part of this release. The notebook's
+`COMETA_VERSION` and `CITATION.cff` still say 1.0.1 and change to 1.2.0
+when the release is tagged.
+
+Highlights:
+- **Step 16, Exploratory Meta-Forest**: one-hot coded categorical moderators;
+  half of the columns per split; leads only when a calibrated lead gate
+  passes (the forest beats 19 datasets simulated with no moderator effect)
+  and permutation importance is positive in at least 4 of 5 held-out folds;
+  drop-one importance as the primary importance display; SHAP, ALE and
+  partial dependence explanations with an interaction screen; cautions and a
+  power note below 40 studies.
+- **Step 16b, Predictive Benchmark** (new): meta-regression, meta-forest and
+  boosted trees compared on studies they did not see, with a verdict against
+  a tree model named before the run, optional nested tuning, and a What-if
+  tab with confidence and prediction intervals.
+- **Validations 29 and 29b–29g**: simulations with known truths that check
+  the explanations, the lead rule, the prediction intervals and each design
+  choice above, with every decision rule written before its run
+  (docs/ML_AUDIT.md 4.1); run scripts in `validation/scripts/`.
 
 ### Added
 - Steps 16 and 16b: the largest share of the total weight held by a single
@@ -55,6 +81,17 @@ All notable changes to CoMeta will be documented in this file.
   reporting rule was fixed before the run. Result: every setting holds
   (false-lead rate 0.025–0.070, largest exact upper bound 0.115); power
   1.00 for a 0.4 step at 20 and 40 studies, 0.62 and 0.905 for a 0.2 step.
+- **Drop-one importance** (Step 16): for each moderator, the loss in the
+  lead gate's cross-validated R² when the forest is refitted without it
+  (same 5 × 5 study folds and seed, so paired; Lei et al. 2018). Shown
+  beside permutation importance in the Detailed Statistics, a new Explain
+  figure ("Importance: drop-one and permutation"), the Excel report and the
+  Methods and Results text (first, since it became the primary display;
+  below), with the caveat that it measures a moderator's
+  unique contribution (two moderators that stand in for each other can both
+  look unimportant). It is not used by the lead rule. It adds 4 × 25 fits of
+  200 trees for 4 moderators: 13 s on the Curtis example, 17 s with 40
+  studies and 5 moderators.
 - **Drop-one importance is Step 16's primary importance display** (after
   Validation 29g): first on the dashboard (card 1, with permutation importance
   below it), in the Detailed Statistics and in the Explain figure
@@ -68,16 +105,6 @@ All notable changes to CoMeta will be documented in this file.
   correlation ratio of ranks for one of each); when two selected moderators
   have |value| ≥ 0.7, the importance displays note that drop-one can
   understate both.
-- **Drop-one importance** (Step 16): for each moderator, the loss in the
-  lead gate's cross-validated R² when the forest is refitted without it
-  (same 5 × 5 study folds and seed, so paired; Lei et al. 2018). Shown
-  beside permutation importance in the Detailed Statistics, a new Explain
-  figure ("Importance: drop-one and permutation"), the Excel report and the
-  Methods and Results text, with the caveat that it measures a moderator's
-  unique contribution (two moderators that stand in for each other can both
-  look unimportant). It is not used by the lead rule. It adds 4 × 25 fits of
-  200 trees for 4 moderators: 13 s on the Curtis example, 17 s with 40
-  studies and 5 moderators.
 - **Validation 29g (long, opt-in)**: drop-one against permutation
   importance at 20 and 40 studies, 200 datasets per design: a threshold in
   dose, and the same with an irrelevant `dose2` correlated with dose
@@ -98,8 +125,8 @@ All notable changes to CoMeta will be documented in this file.
   Result (1,000 paired datasets, plus Validation 29 with 0.5: 17 PASS): all
   four rules hold. Null false leads 0.055 and 0.025 (√p 0.040 and 0.035) at
   20 and 40 studies; threshold found in every dataset with both; weak
-  interaction found in 0.47 and 0.87 (√p 0.27 and 0.69). 0.5 is proposed
-  for 1.2.0; not adopted yet.
+  interaction found in 0.47 and 0.87 (√p 0.27 and 0.69). 0.5 was adopted
+  with the maintainer's agreement (Changed).
 - **Calibrated lead gate** (Step 16): a moderator can be a lead only when the
   forest's repeated-split cross-validated R² is > 0 and above the same R² on
   each of 19 datasets simulated from the intercept-only three-level model,
@@ -252,6 +279,15 @@ All notable changes to CoMeta will be documented in this file.
 - Unit tests for the one-hot forest (renaming levels changes nothing; SHAP
   summed per moderator), the lead rule, the study weight share and the CV+
   coverage floor.
+- Unit tests for drop-one importance (paired folds, repeatability, a clear
+  step, noise, duplicated moderators), the association measures (Spearman ρ,
+  Cramér's V, correlation ratio of ranks) and the two drop-one notes.
+- `run_validation.py unit` (`validation/scripts/`): every unit test headless,
+  with the cells they check loaded first.
+- `docs/RELEASE_CHECKLIST_1.2.0.md`: the hand checks in Colab for this
+  release (every new card, caution and option, below 30 and at 40 or more
+  studies), with `validation/scripts/make_check_data.py` for the simulated
+  25- and 45-study datasets it uses.
 - Unit tests for the predictive-model helpers and the benchmark (unseen levels,
   fold fallback, unordered categories in XGBoost, same complete rows) and the
   what-if predictor (defaults, extrapolation flags, interval coverage,
@@ -280,9 +316,10 @@ All notable changes to CoMeta will be documented in this file.
   (one column per level, unseen levels as all zeros), and the SHAP values of
   a moderator's level columns are summed back to one value per moderator.
   Renaming the levels leaves the forest unchanged (a unit test checks this).
-  Each split now tries √p of the p columns, as in a random forest, instead of
-  all of them (which made it bagged trees). Both change the meta-forest's
-  numbers in Steps 16 and 16b compared with 1.0.1 and earlier 1.1.0 builds.
+  Each split then tried √p of the p columns, as in a random forest, instead
+  of all of them (which made it bagged trees); √p was later replaced by half
+  of the columns (above). Both change the meta-forest's numbers in Steps 16
+  and 16b compared with 1.0.1.
   In Validation 29, √p made the threshold curves more faithful (a step of
   0.39 for a true 0.4, against 0.51 before) and halved the false interaction
   pairs (1.7% against 3.3%), at a cost in power for a weak interaction
@@ -333,6 +370,11 @@ All notable changes to CoMeta will be documented in this file.
   compared with 1.0.1 (the ranking on the test data is unchanged).
 
 ### Fixed
+- Validation 11 (unit tests): 18 tests of code defined in Steps 9, 12, 14 and
+  19 failed with a NameError when those steps had not been run in the
+  session. They are now skipped, with the step to run as the reason, and the
+  banner names the steps; with the steps run (or with `run_validation.py
+  unit`), all tests run and pass.
 - Validation 12 attached R's `metaforest` package, whose own `coef_test()`
   hid clubSandwich's: every later validation that calls `coef_test()`
   (Validations 16–19, 21, 23, 26) then stopped with "unused arguments (vcov =

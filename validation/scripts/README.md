@@ -90,3 +90,12 @@ In the reported runs, the following datasets were analysed more than once:
 - **29f:** 5 datasets, by a helper process that shared the last datasets.
   Their records were identical apart from run times.
 - **29d:** none. Its restart skipped the datasets already done.
+
+## Data for the hand checks
+
+`make_check_data.py` writes two simulated datasets, with 25 and 45 studies,
+for the Colab hand checks in `docs/RELEASE_CHECKLIST_1.2.0.md`:
+
+```bash
+python make_check_data.py --out checks/
+```
