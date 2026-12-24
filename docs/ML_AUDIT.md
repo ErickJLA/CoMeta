@@ -87,6 +87,7 @@ only in the leakage check of Step 16b.
 |---|---|---|---|
 | Step 16 permutation importance and CV R² | 5 | 1 | `random_state` (42) |
 | Step 16 lead-gate R² (`ml_forest_cv_r2`) | 5 | 5 | `random_state` (42) |
+| Step 16 drop-one importance (`ml_forest_drop_one`) | 5 | 5 | `random_state` (42): the gate's folds |
 | Step 16b benchmark | 5 | 5 or 10 | Seed field (42) |
 | Step 16b leakage check | 5, row-wise | same as benchmark | Seed field (42) |
 | Nested tuning, inner folds | 3 | 1 | outer seed + 1 |
@@ -224,6 +225,44 @@ with random values, so it has no effect) the single-split R² is −0.125 and
 the repeated-split R² −0.083.
 The extra 25 fits of 200 trees add about the run time of two 500-tree
 importance passes.
+
+**Drop-one importance** (`ml_forest_drop_one`, new in 1.2.0). For each
+moderator, the forest is refitted without it on the gate's 5 × 5 study
+folds, with the gate's seed and 200 trees, and its importance is the loss in
+cross-validated R²: drop = R²(all moderators) − R²(without it), per repeat,
+then the mean, the smallest and largest drop, and the number of repeats
+with a drop > 0. The full forest's R² per repeat is the gate's own (reused,
+not refitted), and the reduced forests use the same folds, so each repeat's
+drop is a paired difference. This is "leave one covariate out" (Lei et al.
+2018), measured by cross-validation. It needs no prediction at moderator
+combinations that do not occur in the data, which permutation importance
+does (Hooker et al. 2021; 6.2, item 8). With one moderator the reduced
+model is the training-fold mean, whose R² is 0 by definition.
+- *What it measures:* a moderator's unique contribution, given the others.
+  Two moderators that carry the same information (correlated, or one coding
+  the other) can both show a drop near 0, because either can stand in for
+  the other. The Detailed Statistics, the Explain figure caption and the
+  Methods text say so. A unit test checks this with a duplicated moderator.
+- *Not used by the lead rule.* Leads still come from the gate and the
+  permutation importance per fold (2.5). Validation 29g (4.1) compares the
+  two measures.
+- *Displays:* Detailed Statistics (section "Drop-one importance": method,
+  then each moderator as mean drop, range, repeats with a drop > 0); an
+  Explain figure, "Importance: permutation and drop-one" (two panels,
+  ordered by permutation importance); an Excel sheet; one paragraph in the
+  Methods text and one sentence in the Results text. Stored in the results
+  as `drop_one_df` and `drop_one` (fits, seconds), so a restored project
+  shows it; not in the project file's key results.
+- *Cost:* P × 25 fits of 200 trees for P moderators. On one core: 13 s on
+  the Curtis example (4 moderators, 102 rows; Step 16 took 27.5 s in all),
+  17 s with 40 studies, 146 rows and 5 moderators. It grows with P and the
+  number of rows. Below about 2 minutes on typical data it is always on, so
+  there is no checkbox.
+- *Curtis example:* `year` (random values) has the largest drop, +0.117
+  (+0.048 to +0.145, > 0 in 5 of 5 repeats). This is although the forest
+  predicts held-out studies worse than their mean (gate R² −0.10): removing
+  `year` makes it worse still, by chance. Every display there carries the
+  weak-fit caution, which applies here too.
 
 ### 2.2 SHAP: `ml_forest_shap`
 
@@ -1631,9 +1670,11 @@ tuning in a session where it is unavailable stops with a note.
    study. A study-level permutation would match the estimand better. More
    generally, permute-and-predict importance (and PDP/ICE) forces the model
    to extrapolate to sparse regions when moderators are correlated, and can
-   over-emphasise correlated moderators (Hooker et al. 2021); drop-one
-   (refit without the moderator) importance avoids this and is planned for
-   1.2.0.
+   over-emphasise correlated moderators (Hooker et al. 2021). Drop-one
+   (refit without the moderator) importance avoids this. It is shown beside
+   permutation importance since 1.2.0 (2.1), with its own limitation: it
+   can miss moderators that stand in for each other. Validation 29g (4.1)
+   compares the two.
 9. **Interaction screen.**
    - `approximate_interactions` sees frequency-ordered level positions for
      categoricals (2.4).
@@ -1763,8 +1804,9 @@ tuning in a session where it is unavailable stops with a note.
    because the folds share training data, and proposed a nested CV estimate
    of the variance. Whichever is chosen, its coverage should be checked by
    simulation at 20–40 studies before it is adopted.
-3. Drop-one importance (refit without the moderator; 6.2, item 8), planned
-   for 1.2.0, in place of row-wise permutation importance. Study-level
+3. (Done in 1.2.0: drop-one importance, shown beside permutation
+   importance; 2.1, 6.2 item 8; Validation 29g decides which is shown
+   first.) Study-level
    permutation (shuffle a study-level moderator across studies, not rows) is
    a cheaper option that fixes the estimand but not the extrapolation that
    Hooker et al. (2021) describe.
@@ -1840,5 +1882,9 @@ README §5.
 - Lee, Y., Barber, R. F., & Willett, R. (2026). Distribution-free inference
   with hierarchical data. *ACM Journal of Data Science*.
   https://doi.org/10.1145/3786352
+- Lei, J., G'Sell, M., Rinaldo, A., Tibshirani, R. J., & Wasserman, L.
+  (2018). Distribution-free predictive inference for regression. *Journal
+  of the American Statistical Association*, 113(523), 1094–1111.
+  https://doi.org/10.1080/01621459.2017.1307116
 - Wright, M. N., & König, I. R. (2019). Splitting on categorical predictors
   in random forests. *PeerJ*, 7, e6339. https://doi.org/10.7717/peerj.6339
