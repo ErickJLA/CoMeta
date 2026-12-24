@@ -599,12 +599,15 @@ tries half of the p columns, and categorical moderators are one-hot coded (one
 column per level), so the forest does not treat levels as ordered and does
 not depend on what the levels are called. Use it to
 explore which moderators may matter, then test them with Steps 9 or 12. It is
-not a confirmatory test. The **Results** dashboard shows each moderator's
-permutation importance on held-out studies. The Detailed Statistics and the
-Explain tab also show its *drop-one importance*: how much the
-cross-validated R² falls when the forest is refitted without it. That is a
+not a confirmatory test. The **Results** dashboard shows first each
+moderator's *drop-one importance*: how much the cross-validated R² falls
+when the forest is refitted without it (Lei et al. 2018). That is a
 moderator's unique contribution, so two moderators that can stand in for
-each other can both look unimportant. Each moderator is marked
+each other can both look unimportant; a note names such pairs (|Spearman ρ|,
+Cramér's V or the correlation ratio of ranks ≥ 0.7), and a lead whose
+drop-one importance is ≤ 0 gets a note naming the moderator it is most
+associated with. Below it, the dashboard shows each moderator's permutation
+importance on held-out studies, which the **leads** use. Each moderator is marked
 *consistent*, *unstable* or *none* by how it varies across folds. The dashboard
 also gives the cross-validated R² (the one the leads use; the out-of-bag R²
 is shown beside it) with a reading guide, and the step where each lead
@@ -1273,6 +1276,7 @@ Methods (the generated Methods text of each step cites the full set):
 - Baujat, B., Mahé, C., Pignon, J.-P., & Hill, C. (2002). A graphical method for exploring heterogeneity in meta-analyses: Application to a meta-analysis of 65 trials. *Statistics in Medicine*, 21(18), 2641–2652. https://doi.org/10.1002/sim.1221
 - Borenstein, M., Hedges, L. V., Higgins, J. P. T., & Rothstein, H. R. (2009). *Introduction to meta-analysis*. John Wiley & Sons.
 - Chen, T., & Guestrin, C. (2016). XGBoost: A scalable tree boosting system. In *Proceedings of the 22nd ACM SIGKDD International Conference on Knowledge Discovery and Data Mining* (pp. 785–794). https://doi.org/10.1145/2939672.2939785
+- Cramér, H. (1946). *Mathematical methods of statistics*. Princeton University Press.
 - Dunn, R., Wasserman, L., & Ramdas, A. (2023). Distribution-free prediction sets for two-layer hierarchical models. *Journal of the American Statistical Association*, 118(544), 2491–2502. https://doi.org/10.1080/01621459.2022.2060112
 - Efron, B. (1987). Better bootstrap confidence intervals. *Journal of the American Statistical Association*, 82(397), 171–185. https://doi.org/10.1080/01621459.1987.10478410
 - Field, C. A., & Welsh, A. H. (2007). Bootstrapping clustered data. *Journal of the Royal Statistical Society: Series B (Statistical Methodology)*, 69(3), 369–390. https://doi.org/10.1111/j.1467-9868.2007.00593.x
@@ -1306,6 +1310,7 @@ Methods (the generated Methods text of each step cites the full set):
 - Rodriguez, J. E., Williams, D. R., & Bürkner, P.-C. (2023). Heterogeneous heterogeneity by default: Testing categorical moderators in mixed-effects meta-analysis. *British Journal of Mathematical and Statistical Psychology*, 76(2), 402–433. https://doi.org/10.1111/bmsp.12299
 - Rubio-Aparicio, M., López-López, J. A., Viechtbauer, W., et al. (2020). Testing categorical moderators in mixed-effects meta-analysis in the presence of heteroscedasticity. *The Journal of Experimental Education*, 88(2), 288–310. https://doi.org/10.1080/00220973.2018.1561404
 - Rubio-Aparicio, M., Sánchez-Meca, J., López-López, J. A., et al. (2017). Analysis of categorical moderators in mixed-effects meta-analysis: Consequences of using pooled versus separate estimates of the residual between-studies variances. *British Journal of Mathematical and Statistical Psychology*, 70(3), 439–456. https://doi.org/10.1111/bmsp.12092
+- Spearman, C. (1904). The proof and measurement of association between two things. *The American Journal of Psychology*, 15(1), 72–101. https://doi.org/10.2307/1412159
 - Stanley, T. D., & Doucouliagos, H. (2014). Meta-regression approximations to reduce publication selection bias. *Research Synthesis Methods*, 5(1), 60–78. https://doi.org/10.1002/jrsm.1095
 - Tipton, E., & Pustejovsky, J. E. (2015). Small-sample adjustments for tests of moderators and model fit using robust variance estimation in meta-regression. *Journal of Educational and Behavioral Statistics*, 40(6), 604–634. https://doi.org/10.3102/1076998615606099
 - Van den Noortgate, W., López-López, J. A., Marín-Martínez, F., & Sánchez-Meca, J. (2013). Three-level meta-analysis of dependent effect sizes. *Behavior Research Methods*, 45(2), 576–594. https://doi.org/10.3758/s13428-012-0261-6

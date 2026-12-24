@@ -226,7 +226,8 @@ the repeated-split R² −0.083.
 The extra 25 fits of 200 trees add about the run time of two 500-tree
 importance passes.
 
-**Drop-one importance** (`ml_forest_drop_one`, new in 1.2.0). For each
+**Drop-one importance** (`ml_forest_drop_one`, new in 1.2.0; the primary
+importance display since the maintainer accepted Validation 29g). For each
 moderator, the forest is refitted without it on the gate's 5 × 5 study
 folds, with the gate's seed and 200 trees, and its importance is the loss in
 cross-validated R²: drop = R²(all moderators) − R²(without it), per repeat,
@@ -244,15 +245,37 @@ model is the training-fold mean, whose R² is 0 by definition.
   the other. The Detailed Statistics, the Explain figure caption and the
   Methods text say so. A unit test checks this with a duplicated moderator.
 - *Not used by the lead rule.* Leads still come from the gate and the
-  permutation importance per fold (2.5). Validation 29g (4.1) compares the
+  permutation importance per fold (2.5); the leads card, the Detailed
+  Statistics and the Results text say so. Validation 29g (4.1) compares the
   two measures: both put a real step first in every dataset, and drop-one
   ranked an irrelevant correlated moderator above the noise moderators about
   half as often (0.31–0.35 against 0.58–0.67).
-- *Displays:* Detailed Statistics (section "Drop-one importance": method,
-  then each moderator as mean drop, range, repeats with a drop > 0); an
-  Explain figure, "Importance: permutation and drop-one" (two panels,
-  ordered by permutation importance); an Excel sheet; one paragraph in the
-  Methods text and one sentence in the Results text. Stored in the results
+- *Displays (drop-one first):* dashboard card 1, drop-one bars (mean,
+  smallest to largest drop, "lead" beside each lead), with the permutation
+  bars below under "Permutation importance (used for the leads)"; Detailed
+  Statistics (section "Drop-one importance" before "Permutation
+  importance": method, then each moderator as mean drop, range, repeats with
+  a drop > 0); an Explain figure, "Importance: drop-one and permutation"
+  (drop-one left, permutation right, ordered by drop-one); an Excel sheet;
+  one paragraph in the Methods text and one sentence in the Results text,
+  after the leads.
+- *Notes on associated moderators* (`ml_moderator_association`,
+  `ml_stand_in_notes`, `ml_strong_pairs_note`). The selected moderators are
+  compared in pairs, on the rows with both values present: Spearman's rank
+  correlation ρ for two numeric moderators (Spearman 1904), Cramér's V for
+  two categorical ones (Cramér 1946), and for one of each the correlation
+  ratio η of the numeric moderator's ranks across the levels (square root of
+  the between-level share of the rank variance). All are 0 with no
+  association and 1 (|ρ|) when one moderator determines the other. (1) A
+  lead whose drop-one importance is ≤ 0 gets a note that it may be standing
+  in for a correlated moderator, naming the selected moderator it is most
+  associated with and the value (card 4, Detailed Statistics, Results).
+  (2) When two selected moderators have |value| ≥ 0.7
+  (`ML_DROP_ONE_ASSOC`, the ρ of Validation 29g's correlated design), a
+  note says that drop-one can understate both (card 1, the importance
+  figure's caption, Detailed Statistics, Results). The measures are
+  descriptive; no test is made. The values are stored in the results as
+  `moderator_assoc` (results saved before have no notes). Stored in the results
   as `drop_one_df` and `drop_one` (fits, seconds), so a restored project
   shows it; not in the project file's key results.
 - *Cost:* P × 25 fits of 200 trees for P moderators. On one core: 13 s on
@@ -1452,8 +1475,9 @@ one measure succeeded and the other did not):
 | correlated: substitution | 40 | 0.000 (0–0.018) | 0.000 (0–0.018) | 0 | 0 / 0 | 3 holds |
 
 - *Outcome under the rule:* all three rules hold at 20 and 40 studies, so
-  drop-one is recommended as the primary display. The maintainer decides;
-  until then permutation importance stays primary.
+  drop-one was recommended as the primary display. The maintainer agreed:
+  since 1.2.0 Step 16 shows drop-one first and permutation importance
+  second, and the lead rule is unchanged (2.1).
 - *Reading:* mean importances, correlated design, 20 / 40 studies:
   permutation dose 0.046 / 0.058, dose2 0.002 / 0.001, others about 0;
   drop-one dose 0.359 / 0.379, dose2 −0.007 / −0.001, others −0.007 to
@@ -1871,8 +1895,8 @@ tuning in a session where it is unavailable stops with a note.
    of the variance. Whichever is chosen, its coverage should be checked by
    simulation at 20–40 studies before it is adopted.
 3. (Done in 1.2.0: drop-one importance, shown beside permutation
-   importance; 2.1, 6.2 item 8; Validation 29g met its rule for making
-   drop-one the primary display, pending the maintainer's decision.) Study-level
+   importance; 2.1, 6.2 item 8; Validation 29g met its rule, and drop-one
+   is the primary display since 1.2.0.) Study-level
    permutation (shuffle a study-level moderator across studies, not rows) is
    a cheaper option that fixes the estimand but not the extrapolation that
    Hooker et al. (2021) describe.
@@ -1937,6 +1961,8 @@ README §5.
 
 - Besag, J., & Clifford, P. (1991). Sequential Monte Carlo p-values.
   *Biometrika*, 78(2), 301–304. https://doi.org/10.2307/2337256
+- Cramér, H. (1946). *Mathematical methods of statistics*. Princeton
+  University Press.
 - Hooker, G., Mentch, L., & Zhou, S. (2021). Unrestricted permutation forces
   extrapolation: variable importance requires at least one more model, or
   there is no free variable importance. *Statistics and Computing*, 31(6),
@@ -1952,5 +1978,8 @@ README §5.
   (2018). Distribution-free predictive inference for regression. *Journal
   of the American Statistical Association*, 113(523), 1094–1111.
   https://doi.org/10.1080/01621459.2017.1307116
+- Spearman, C. (1904). The proof and measurement of association between two
+  things. *The American Journal of Psychology*, 15(1), 72–101.
+  https://doi.org/10.2307/1412159
 - Wright, M. N., & König, I. R. (2019). Splitting on categorical predictors
   in random forests. *PeerJ*, 7, e6339. https://doi.org/10.7717/peerj.6339

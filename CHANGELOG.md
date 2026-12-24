@@ -55,11 +55,24 @@ All notable changes to CoMeta will be documented in this file.
   reporting rule was fixed before the run. Result: every setting holds
   (false-lead rate 0.025–0.070, largest exact upper bound 0.115); power
   1.00 for a 0.4 step at 20 and 40 studies, 0.62 and 0.905 for a 0.2 step.
+- **Drop-one importance is Step 16's primary importance display** (after
+  Validation 29g): first on the dashboard (card 1, with permutation importance
+  below it), in the Detailed Statistics and in the Explain figure
+  ("Importance: drop-one and permutation", ordered by drop-one). The lead rule
+  is unchanged; the leads card, the Detailed Statistics and the Results text
+  say that leads come from the calibrated gate and permutation importance.
+- **Notes on associated moderators** (Step 16): a lead with drop-one
+  importance ≤ 0 gets a note that it may be standing in for a correlated
+  moderator, naming the selected moderator it is most associated with
+  (Spearman ρ for two numeric moderators, Cramér's V for two categorical, the
+  correlation ratio of ranks for one of each); when two selected moderators
+  have |value| ≥ 0.7, the importance displays note that drop-one can
+  understate both.
 - **Drop-one importance** (Step 16): for each moderator, the loss in the
   lead gate's cross-validated R² when the forest is refitted without it
   (same 5 × 5 study folds and seed, so paired; Lei et al. 2018). Shown
   beside permutation importance in the Detailed Statistics, a new Explain
-  figure ("Importance: permutation and drop-one"), the Excel report and the
+  figure ("Importance: drop-one and permutation"), the Excel report and the
   Methods and Results text, with the caveat that it measures a moderator's
   unique contribution (two moderators that stand in for each other can both
   look unimportant). It is not used by the lead rule. It adds 4 × 25 fits of
@@ -73,8 +86,7 @@ All notable changes to CoMeta will be documented in this file.
   above the noise moderators in 0.35 / 0.31 of datasets with drop-one
   against 0.665 / 0.58 with permutation (20 / 40 studies); no substitution
   with either. All three rules hold, so drop-one is recommended as the
-  primary display; which importance Step 16 shows first is not changed
-  without the maintainer's agreement.
+  primary display, and the maintainer agreed (below).
 - **Run scripts** for Validations 29c to 29g in `validation/scripts/`
   (`run_validation.py`: run, split across processes, pool), with the seeds,
   run times and the commit each result was made at.
