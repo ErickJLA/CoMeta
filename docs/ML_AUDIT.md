@@ -6,12 +6,6 @@ algorithms, the constants and the edge cases. Interface code is left out.
 Function names refer to `CoMeta.ipynb`. Cell 1b is the shared engine; Step 16
 and Step 16b are cells of their own.
 
-Version labels: 1.1.0 was never released. In this audit "1.1.0" marks the
-first stage of the work since 1.0.1 (one-hot coding, the repeated-split
-lead rule) and "1.2.0" the second (the calibrated gate, `max_features =
-0.5`, drop-one importance); both are released together as 1.2.0
-(CHANGELOG).
-
 Notation:
 - *i* indexes effect sizes and *j* studies.
 - *y* is the effect size and *v* its sampling variance.
@@ -156,16 +150,16 @@ training rows of each fit:
   two levels have the same count; a unit test checks this. With tied counts,
   a renaming that changes the alphabetical order of the tied levels can
   change the random column subsets, and hence the forest, at Monte Carlo
-  level. (Changed in 1.1.0; before, an `OrdinalEncoder` split levels as if
+  level. (Changed in 1.2.0; before, an `OrdinalEncoder` split levels as if
   ordered alphabetically.)
 
 **The forest itself:**
 - 500 trees. Each is a `DecisionTreeRegressor` with `min_samples_leaf=3` and
   `max_features=0.5` (`ML_FOREST_MAX_FEATURES`): at each split, ⌊p/2⌋ of the
   p coded columns are tried (at least 1). Dummy columns count, so a
-  moderator with 5 levels adds 5 to p. (Changed in 1.1.0 from
-  `max_features=1.0`, which made it bagged trees, to ⌊√p⌋ as in Breiman's
-  random forest; changed in 1.2.0 to 0.5 after Validation 29f, 4.1.) Other
+  moderator with 5 levels adds 5 to p. (Changed in 1.2.0
+  from `max_features=1.0`, which made it bagged trees: first to ⌊√p⌋ as in
+  Breiman's random forest, then to 0.5 after Validation 29f, 4.1.) Other
   defaults differ: scikit-learn's regressor uses all columns, and R's
   `randomForest`, used by `metaforest`, uses p/3 for regression. With the 6
   coded columns of Validation 29, 0.5 tries 3, √p and p/3 try 2. For large
@@ -215,7 +209,7 @@ study (for those, the sample size is the number of studies).
 - The out-of-fold predictions of these 5 forests give the CV R², RMSE and
   MAE (1 repeat).
 
-**Repeated-split R² for the lead gate** (`ml_forest_cv_r2`, new in 1.1.0).
+**Repeated-split R² for the lead gate** (`ml_forest_cv_r2`, new in 1.2.0).
 The R² of one 5-fold split moves with how the studies happen to fall into
 the folds. The lead rule (2.5) is therefore gated on a second number: the
 cross-validated R² averaged over 5 repeated 5-fold study splits
@@ -432,14 +426,14 @@ leads are:
   the 5 held-out folds (`ML_LEAD_MIN_FOLDS`);
 - both members of any highlighted interaction.
 
-(Changed in 1.1.0. Before, any moderator with a positive *mean* importance
-was a lead, whatever the R². Changed again in 1.2.0: the gate was R² > 0
-(the simple gate) and is now calibrated. Validation 29, part E, grades the
+(Changed in 1.2.0. Before 1.2.0, any moderator with a positive *mean*
+importance was a lead, whatever the R². Earlier builds of 1.2.0 used R² > 0
+as the gate (the simple gate); the release uses the calibrated gate. Validation 29, part E, grades the
 rule on a truth with no moderator effect and reports the simple gate, the
 single-split gate and the earlier rule beside it; see 4.1. Results saved
 before the repeated-split R² existed fall back to the single-split R², then
-the OOB R²; results saved before 1.2.0 have no `lead_gate` and keep the
-simple gate.)
+the OOB R²; results saved before the calibrated gate have no `lead_gate`
+and keep the simple gate.)
 
 **One gate decides both the leads and the cautions.** `ml_forest_gate_r2`
 (Cell 1b) returns the repeated-split cross-validated R² (`cv_r2_gate`); for
@@ -461,7 +455,7 @@ these functions:
 - the Results text.
 
 So a user never sees leads together with the caution, and the two cannot
-disagree because two different R² values or gates were read. (Fixed in 1.1.0 after
+disagree because two different R² values or gates were read. (Fixed in 1.2.0 after
 review: the dashboard's summary sentence and R² card read the out-of-bag R²,
 so with an out-of-bag R² > 0 and a repeated-split R² ≤ 0 the dashboard
 reported a signal beside the caution. They now show the gate R², with the
@@ -713,7 +707,7 @@ in the dashboard, the Detailed Statistics and the Results text; they do not
 change it. The table still stars the model with the highest R² and labels P
 "primary". Without tree models, only the linear-versus-mean statement is
 made. The repeat counts are not a significance test (see 6.3). (Changed in
-1.1.0; before, the verdict used the best of the three tree models.)
+1.2.0; before, the verdict used the best of the three tree models.)
 
 **Study-count guardrails** (`ml_study_check`, counted on complete rows):
 
@@ -803,7 +797,7 @@ marks the primary model and the highest-R² one. When another model is
 chosen, the card, the Detailed Statistics and the Methods text say that it
 is not the primary model, and that if it was picked after seeing the scores,
 that choice is not reflected in the intervals, which treat the model as
-fixed in advance. (Changed in 1.1.0; before, the default was the best by
+fixed in advance. (Changed in 1.2.0; before, the default was the best by
 mean R².)
 
 **Point prediction.** The model is fitted on all compared studies (forest:
@@ -1061,7 +1055,7 @@ applied.
 
 Results below are from the run with the 1.2.0 forest (one-hot coding, half
 of the coded columns per split) and the calibrated lead gate. The values
-with √p (1.1.0 and the first 1.2.0 runs) are given where they differ; every
+with √p (the earlier runs of this cell) are given where they differ; every
 check passed with both.
 
 **The 17 graded checks** (rates over 20 replicates):
@@ -1086,7 +1080,7 @@ Part C uses τ²_tot = 0.0125 (= 0.1² + 0.05²) for the weights.
 
 **The 7 INFO rows** (with part E's notes):
 - ALE and PDP step size: max − min of the curve, 0.442 and 0.437, against a
-  true 0.4 (√p: 0.387 and 0.388; all columns, before 1.1.0: 0.51 and 0.50).
+  true 0.4 (√p: 0.387 and 0.388; all columns, before 1.2.0: 0.51 and 0.50).
   Noise wiggles add to the range and the smoothing of the step by averaged
   trees takes from it.
 - Power for a weaker interaction (0.25 instead of 0.4): 0.85 (√p 0.45; all
@@ -1096,7 +1090,7 @@ Part C uses τ²_tot = 0.0125 (= 0.1² + 0.05²) for the weights.
   are lower: 0.47 with 20 studies, 0.87 with 40. The strong interaction is
   found 20 of 20 times.
 - Share of additive datasets with any highlighted pair: 0.15 (3 of 20; √p
-  0.10; before 1.1.0 0.20).
+  0.10; before 1.2.0 0.20).
 - **Part E, lead rule on a truth with no moderator effect** (check 17;
   μ = 0, τ = 0.1; dose, noise, ph, site; Step 16's own grouped permutation
   importance, 500 trees, 5 folds, 10 permutations; the gate is
@@ -1110,10 +1104,11 @@ Part C uses τ²_tot = 0.0125 (= 0.1² + 0.05²) for the weights.
   was > 0 in 1 dataset, where the gate stopped at the 3rd null dataset).
   Validation 29f measured the rate with 0.5 on 200 datasets: 0.055 with 20
   studies, 0.025 with 40. INFO rows (with 0.5; √p in brackets):
-  - the same rule with the simple gate (R² > 0, the rule before 1.2.0):
+  - the same rule with the simple gate (R² > 0, the gate of earlier 1.2.0
+    builds):
     **0.10** (2 of 20) [0.05];
   - the same rule with the R² of a single 5-fold split as the gate (the
-    first version of the 1.1.0 rule): **0.15** (3 of 20) [0.15];
+    first version of the 1.2.0 rule): **0.15** (3 of 20) [0.15];
   - the earlier rule (any positive mean importance): **0.85** [0.95];
     positive in ≥ 4 of 5 folds alone 0.70.
 
@@ -1149,8 +1144,8 @@ Part C uses τ²_tot = 0.0125 (= 0.1² + 0.05²) for the weights.
   near zero. The interaction screen's 5% size cutoff was not changed, because raising
   it costs a lot of power. The per-dataset rate depends on the design and
   the seed: 3 to 20 in 100 over the pilots (30 to 40 datasets each) and the
-  runs of this cell (0.20 before 1.1.0, 0.10 after). In 30-replicate pilots
-  (before 1.1.0, all columns tried per split):
+  runs of this cell (0.20 before 1.2.0, 0.10 after). In 30-replicate pilots
+  (before 1.2.0, all columns tried per split):
 
 | Cutoff | Additive datasets with a false lead | Weak interaction (0.25) found |
 |---|---|---|
@@ -1170,7 +1165,8 @@ rules are written in the cell and were committed before the first run.
    0.90 at one or more scenarios); for the tree models, coverage was
    0.875–0.95.
 2. *Lead rule on 200 fresh null datasets* (replicates 1000–1199, data seeds
-   295000–295199, which no other run used; the 1.1.0 rule unchanged).
+   295000–295199, which no other run used; the lead rule of that time, with the repeated-split
+   gate R² > 0, unchanged).
    Decision rule: confirmed if the rate is ≤ 0.10 and the upper end of its
    exact 95% interval ≤ 0.15. (With 200 datasets this needs at most 19
    leads: 20 of 200 gives an upper end of 0.1502.) Result: **15 of 200 =
@@ -1697,7 +1693,7 @@ project stores the options needed to re-run, and restoring re-runs the step:
 What-if scenarios are not stored. They appear in the Results text, the
 Detailed Statistics and the Excel report of that session. The saved `seed` is
 honoured: a restore puts it in the Seed field and the benchmark runs with it
-(before 1.1.0's final changes it was recorded but the benchmark always ran
+(in earlier builds of 1.2.0 it was recorded but the benchmark always ran
 with 42). A restore that asks for
 tuning in a session where it is unavailable stops with a note.
 
@@ -1728,11 +1724,11 @@ tuning in a session where it is unavailable stops with a note.
 4. **Extreme weights.** Weights are only clipped below (1e-8), never capped.
    A few very precise effect sizes can dominate splits and R². XGBoost's
    mean-1 rescaling keeps `min_child_weight` interpretable but does not
-   limit the dominance. Since 1.1.0 the largest single-study weight share is
+   limit the dominance. Since 1.2.0 the largest single-study weight share is
    reported, with a caution above 25% (2.1); no cap is applied.
 
 ### 6.2 Meta-forest
-5. **One-hot coding** (since 1.1.0). A level is split from the rest one
+5. **One-hot coding** (since 1.2.0). A level is split from the rest one
    column at a time; XGBoost splits on sets of levels directly. Wright &
    König (2019) compared dummy coding, ignoring the nominal nature of the
    levels, the full search over 2-partitions, and ordering the levels once
@@ -1742,12 +1738,14 @@ tuning in a session where it is unavailable stops with a note.
    forest does not depend on the level names (2.1), and the coding uses no
    information from the outcome, so it cannot leak across folds. "Order a
    priori" orders the levels by their mean outcome and would need to be
-   refitted inside each fold. The comparison is planned for 1.2.0. Many-level
+   refitted inside each fold. The comparison is an open question (6.6,
+   B2). Many-level
    moderators add many columns, which raises √p and dilutes the chance that
    a numeric moderator is tried at a split. Exact invariance to level names
    needs distinct level counts (2.1).
-6. **Random-forest settings.** √p columns per split (since 1.1.0; before,
-   all, i.e. bagged trees). `min_samples_leaf = 3` counts rows, so a leaf can
+6. **Random-forest settings.** Half of the coded columns per split (since
+   1.2.0; √p in earlier builds of 1.2.0; before 1.2.0, all, i.e. bagged
+   trees). `min_samples_leaf = 3` counts rows, so a leaf can
    hold one study. MetaForest (Van Lissa 2020) uses R's p/3; with the 6
    coded columns of Validation 29, p/3 also tries 2 columns, like √p. The
    number of columns per split has been studied in the pilot below, in
@@ -1786,7 +1784,7 @@ tuning in a session where it is unavailable stops with a note.
    counts are too small (2–3 of 120) to separate the settings. The step size
    is a max − min range, so it grows with noise wiggles as well as with a
    sharper step. The null lead rule (part E) was not piloted with 0.5 or 0.7.
-   'sqrt' is kept for 1.1.0. Validation 29f (4.1) replaced the pilot with a
+   'sqrt' was kept at that point. Validation 29f (4.1) replaced the pilot with a
    pre-registered paired run.
 7. **Imputation.** Missing moderators are median- or 'Missing'-imputed
    inside the pipeline, with no missingness indicator for numeric moderators.
@@ -1856,7 +1854,7 @@ tuning in a session where it is unavailable stops with a note.
     warning is shown). In Validation 29c the capped interval still covered
     about 0.98 of new studies at 15 studies, because the extreme residuals
     are large; it is wide, not short.
-18. **Bootstrap CI** (labelled approximate since 1.1.0). Measured coverage
+18. **Bootstrap CI** (labelled approximate since 1.2.0). Measured coverage
     of μ(x) at 40 studies (Validation 29b, 3.6): meta-forest 0.875–0.925,
     boosted trees 0.885–0.95, meta-regression 0.905–0.94 when its linear
     form is right and as low as 0.03 when it is not. Under the rule written

@@ -4,16 +4,18 @@ All notable changes to CoMeta will be documented in this file.
 
 ## [1.2.0] - unreleased
 
-The machine-learning release: Steps 16 and 16b and their validations. It was
-planned as 1.1.0, but 1.1.0 was never released, so every change made since
-1.0.1 is listed here under 1.2.0. Earlier drafts of the notebook and the
-audit say "1.1.0" for the first part of this work (one-hot coding, the
-lead rule) and "1.2.0" for the second (the calibrated gate, `max_features =
-0.5`, drop-one importance); both are part of this release. The notebook's
-`COMETA_VERSION` and `CITATION.cff` still say 1.0.1 and change to 1.2.0
-when the release is tagged.
+The machine-learning release: Steps 16 and 16b and their validations, plus
+two additions to Steps 9 and 12 (subgroup prediction intervals in the
+Variance Check, and intervals for functions of the estimates). Versions
+1.0.1 and 1.1.0 were planned but never released on their own, so every
+change since 1.0.0 is listed here. The notebook's `COMETA_VERSION` and
+`CITATION.cff` still say 1.0.1 and change to 1.2.0 when the release is
+tagged.
 
 Highlights:
+- **Steps 9 and 12**: a prediction interval for each subgroup of the model
+  with its own variances (Variance Check), and delta-method and Monte Carlo
+  intervals for functions of the estimates. These change no earlier result.
 - **Step 16, Exploratory Meta-Forest**: one-hot coded categorical moderators;
   half of the columns per split; leads only when a calibrated lead gate
   passes (the forest beats 19 datasets simulated with no moderator effect)
@@ -294,6 +296,21 @@ Highlights:
   reproducibility) and the nested tuning (inner folds hold out whole studies,
   same choice every run, off by default, skipped below 20 studies).
 
+- Step 9, Variance Check: each subgroup of the model with its own τ² and σ²
+  now has a prediction interval (mean ± crit(df) · √(SE² + τ²_g + σ²_g), the
+  same formula as the shared model). It is shown in the Variance Check tab,
+  the Detailed Statistics, the publication text and the Excel *Variance Check*
+  sheet; the orchard plot (Step 11, "Own variances per subgroup") uses it.
+- Steps 9 and 12: an optional panel in the Detailed Statistics tab gives
+  confidence intervals for functions of the estimates (for example a ratio of
+  two subgroup means, a share, or the percent change of a lnRR coefficient):
+  a delta-method interval (Oehlert 1992; CR2 covariance, Satterthwaite df of
+  the linearised contrast) and a Monte Carlo percentile interval (Krinsky &
+  Robb 1986; settable draws and seed). In Step 9 it covers the shared model
+  and the model with subgroup-specific variances. The results join the
+  Detailed Statistics, the publication text, a new Excel sheet *Functions of
+  Estimates* and the project file's key results (not recomputed on restore).
+- Unit tests for the new prediction intervals and functions of estimates.
 ### Changed
 - **Step 16 forest: half of the columns per split.** Each split now tries
   half of the coded columns (`ML_FOREST_MAX_FEATURES = 0.5`) instead of √p.
@@ -319,7 +336,7 @@ Highlights:
   Each split then tried √p of the p columns, as in a random forest, instead
   of all of them (which made it bagged trees); √p was later replaced by half
   of the columns (above). Both change the meta-forest's numbers in Steps 16
-  and 16b compared with 1.0.1.
+  and 16b compared with 1.0.0.
   In Validation 29, √p made the threshold curves more faithful (a step of
   0.39 for a true 0.4, against 0.51 before) and halved the false interaction
   pairs (1.7% against 3.3%), at a cost in power for a weak interaction
@@ -367,7 +384,7 @@ Highlights:
   digits; τ² to 4) and put in a fixed order. The folds of the permutation
   importance are now drawn by CoMeta (balanced, seeded) instead of
   scikit-learn's GroupKFold. Both changes alter Step 16's numbers once
-  compared with 1.0.1 (the ranking on the test data is unchanged).
+  compared with 1.0.0 (the ranking on the test data is unchanged).
 
 ### Fixed
 - Validation 11 (unit tests): 18 tests of code defined in Steps 9, 12, 14 and
@@ -380,28 +397,6 @@ Highlights:
   (Validations 16–19, 21, 23, 26) then stopped with "unused arguments (vcov =
   "CR2", ...)". It now calls `metaforest::MetaForest()` without attaching the
   package.
-
-## [1.0.1] - unreleased
-
-### Added
-- Step 9, Variance Check: each subgroup of the model with its own τ² and σ²
-  now has a prediction interval (mean ± crit(df) · √(SE² + τ²_g + σ²_g), the
-  same formula as the shared model). It is shown in the Variance Check tab,
-  the Detailed Statistics, the publication text and the Excel *Variance Check*
-  sheet; the orchard plot (Step 11, "Own variances per subgroup") uses it.
-- Steps 9 and 12: an optional panel in the Detailed Statistics tab gives
-  confidence intervals for functions of the estimates (for example a ratio of
-  two subgroup means, a share, or the percent change of a lnRR coefficient):
-  a delta-method interval (Oehlert 1992; CR2 covariance, Satterthwaite df of
-  the linearised contrast) and a Monte Carlo percentile interval (Krinsky &
-  Robb 1986; settable draws and seed). In Step 9 it covers the shared model
-  and the model with subgroup-specific variances. The results join the
-  Detailed Statistics, the publication text, a new Excel sheet *Functions of
-  Estimates* and the project file's key results (not recomputed on restore).
-- Unit tests for the new prediction intervals and functions of estimates.
-
-### Changed
-- No existing result changes: earlier analyses give the same numbers.
 
 ## [1.0.0] - 2026-12-02
 - Initial public release of CoMeta.

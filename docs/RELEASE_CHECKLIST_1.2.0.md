@@ -119,6 +119,18 @@ Run each dataset that is listed. "<40" means check with `check_25_studies.csv`
 **Guards**
 - [ ] Raudenbush: Step 16 refuses to run ("Insufficient data (N=19)").
 
+## Steps 9 and 12 (the entries formerly under 1.0.1)
+
+Use Curtis with `method` as the subgroup in Steps 8–9 and `time` in Step 12.
+- [ ] Step 9, Variance Check: each subgroup of the separate-variance model
+      has a prediction interval. It appears in the tab, in the Detailed
+      Statistics, in the publication text and in the Excel *Variance Check*
+      sheet. Step 11's orchard plot ("Own variances per subgroup") uses it.
+- [ ] Steps 9 and 12, Detailed Statistics: the functions-of-estimates panel
+      (for example a ratio of two subgroup means) gives a delta-method and
+      a Monte Carlo interval. They appear in the publication text, the Excel
+      sheet *Functions of Estimates* and the project file's key results.
+
 ## Step 16b: Predictive Benchmark
 
 - [ ] Options: Repeats (5/10), **Seed** (42), **Primary tree model**
@@ -172,9 +184,6 @@ Run each dataset that is listed. "<40" means check with `check_25_studies.csv`
 - [ ] `COMETA_VERSION` (Cell 1) and `CITATION.cff` (`version`,
       `date-released`) changed to 1.2.0 and the release date; the
       CHANGELOG heading changed from "unreleased" to that date.
-- [ ] Decide what to do with `[1.0.1] - unreleased` in the CHANGELOG: it
-      was never released on its own either. Either release it at the same
-      time, or fold its entries into 1.2.0.
 - [ ] Merge `ML-Cometa` into `main`, then tag `v1.2.0`. The Zenodo DOI
       follows the GitHub release.
 - [ ] The Colab badge in the README opens `main`; check it after the merge.
