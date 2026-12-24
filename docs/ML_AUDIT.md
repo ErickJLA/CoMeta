@@ -283,11 +283,33 @@ model is the training-fold mean, whose R² is 0 by definition.
   17 s with 40 studies, 146 rows and 5 moderators. It grows with P and the
   number of rows. Below about 2 minutes on typical data it is always on, so
   there is no checkbox.
-- *Curtis example:* `year` (random values) has the largest drop, +0.117
-  (+0.048 to +0.145, > 0 in 5 of 5 repeats). This is although the forest
-  predicts held-out studies worse than their mean (gate R² −0.10): removing
-  `year` makes it worse still, by chance. Every display there carries the
-  weak-fit caution, which applies here too.
+- *Curtis example:* the bundled Curtis data have no `year` column. The test
+  scripts (`validation/scripts/fixture_curtis.py`) add one, with a random
+  year per study (1985–1997, seed 2024), so it has no effect. Yet `year` has
+  the largest drop, +0.117 (+0.048 to +0.145, > 0 in 5 of 5 repeats). The
+  forest with all four moderators predicts held-out studies worse than their
+  mean (gate R² −0.103), and without `year` worse still (−0.220).
+- *Why a random moderator can show a positive drop.* Twelve fresh random
+  years (seeds 0–11, same scheme) gave drops from −0.038 to +0.096, mean
+  +0.042, positive in 10 of 12. A row-level N(0, 1) noise column in place
+  of `year` gave −0.049 to +0.082, mean +0.021, positive in 9 of 12. So the
+  fixture's +0.117 is at the top of the range (in part chance), and the
+  shift above 0 is systematic. When the forest is worse than the mean
+  (R² < 0), an extra irrelevant column takes part of the split candidates
+  (`max_features = 0.5`). Its splits average out across trees and pull the
+  predictions toward the mean. Here the weighted RMS of the held-out
+  predictions around the training-fold mean fell from 0.067 to 0.063 with
+  `year` added. Removing such a column then lowers the cross-validated R².
+  Drop-one measures this correctly: it is the R² the forest loses. But with
+  R² ≤ 0 that loss reflects less overfitting, not information in the
+  moderator. The computation itself is checked by a unit test (each drop
+  is exactly full − reduced on the same folds). The weak-fit caution ("may
+  describe noise") is therefore shown on every drop-one display whenever
+  the lead gate fails (2.5): dashboard card 1, the importance figure, the
+  Detailed Statistics and the Results text. In Validation 29g, where the
+  forest fits well (mean gate R² 0.47–0.52), the mean drops of the
+  moderators with no effect (noise, ph, site) were −0.007 to +0.033; the
+  largest, site at 20 studies, is a small version of the same effect.
 
 ### 2.2 SHAP: `ml_forest_shap`
 
@@ -1033,6 +1055,10 @@ applied.
   in the run), so it adds little on data with no moderator effect. With
   `max_features = 0.5` (1.2.0): 9.6 and 11.0 min (A 0.6, B 1.9, C 1.0,
   D 0.5, E 6.9 in the second run, with other processes on the machine).
+  The release code (drop-one primary, commit `e8e4056`), on another, quiet
+  machine: 12.6 min (A 0.8, B 2.3, C 1.2, D 0.6, E 7.8), with every result
+  unchanged. Each part is about 20% slower, so the machine, not the code,
+  accounts for it: part E (`_v29_leads`) does not run drop-one importance.
   Time budget 15 min (`V29_MAX_MINUTES`). The replicates of all
   checks run in turn, so on a machine about 1.5× slower the budget would
   stop the cell with every check at about 19 of 20 replicates, still graded;
@@ -1049,8 +1075,8 @@ applied.
   turn across all checks, so a budget stop leaves every check partly done.
 - The summary line reports the run time against the budget and, per part,
   the replicates completed and the minutes used. Last run (1.2.0): "run time
-  10.4 min of a 15-min budget; replicates completed (minutes) per part: A
-  20/20 (0.7), B 20/20 (2.1), C 20/20 (1.1), D 20/20 (0.6), E 20/20 (5.9)".
+  12.6 min of a 15-min budget; replicates completed (minutes) per part: A
+  20/20 (0.8), B 20/20 (2.3), C 20/20 (1.2), D 20/20 (0.6), E 20/20 (7.8)".
 - Any engine error is a FAIL.
 
 Results below are from the run with the 1.2.0 forest (one-hot coding, half

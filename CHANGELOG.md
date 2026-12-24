@@ -100,6 +100,11 @@ Highlights:
   ("Importance: drop-one and permutation", ordered by drop-one). The lead rule
   is unchanged; the leads card, the Detailed Statistics and the Results text
   say that leads come from the calibrated gate and permutation importance.
+  When the lead gate fails, card 1, the importance figure and the Detailed
+  Statistics carry the weak-fit caution ("may describe noise"): with R² ≤ 0
+  an irrelevant moderator can show a positive drop, because removing it
+  lets the forest overfit more (docs/ML_AUDIT.md 2.1; on the Curtis example
+  a random `year` has the largest drop, +0.117).
 - **Notes on associated moderators** (Step 16): a lead with drop-one
   importance ≤ 0 gets a note that it may be standing in for a correlated
   moderator, naming the selected moderator it is most associated with
