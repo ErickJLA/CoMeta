@@ -563,6 +563,7 @@ the validation cells; the interface uses only `'calibrated'`):
   null R², the seeds and the null model (model, μ̂, τ², σ², the source of
   the sampling errors). They are stored in the results (`lead_gate`) and in
   the project file's key results (format 2).
+
 If a tested moderator is a lead, a warning box says the test is post hoc and
 its p-values optimistic. It also names the interaction when both of its
 members are being tested. The flag is a display only:
@@ -1291,8 +1292,10 @@ interval; power = dose a lead on the threshold truth):
   pass at 15 and one at 40 studies did not).
 - *Simple gate:* on these fresh datasets its false-lead rates (0.225,
   0.155, 0.135, 0.080) are a little above those of Validations 29c and 29b
-  (0.185, 0.140, 0.120, 0.075), within sampling error. The cautions still
-  quote 29c and 29b, as committed.
+  (0.185, 0.140, 0.120, 0.075), within sampling error. The cautions now
+  quote 29d for the calibrated gate (the default) and 29h for the verdict;
+  29c and 29b only for results saved with the simple gate (without
+  `lead_gate`).
 - *Cost of (e) in the app:* up to 19 extra 5 × 5 gate runs, about 19 times
   the cost of the simple gate when the observed R² passes (about 1.5–2
   minutes on one core with 40 studies here).
@@ -2040,7 +2043,6 @@ Validations 29b–29g.
    and leads given to irrelevant correlated moderators. Its decision rule
    would be committed before the run, and the lead rule changes only with
    the maintainer's agreement.
-
 7. **A noise reference for drop-one.** For each moderator, the drop of a
    shuffled copy of it, added to the forest beside the moderators (shuffled
    across studies for a study-level moderator), on the same folds and seed.
@@ -2079,7 +2081,13 @@ Validations 29b–29g.
 drop-one importance, the primary display after Validation 29g (2.1); half
 of the columns per split after Validation 29f (6.2, item 6); Validation 29b
 (What-if CI coverage, the lead rule on fresh seeds; 3.6, 4.1); fewer studies
-and missing moderators (Validation 29c, 4.1).
+and missing moderators (Validation 29c, 4.1); the calibrated lead gate,
+chosen in Validation 29d and tested for robustness in 29e (2.5, 4.1); the
+What-if CI and the benchmark verdict with the release forest (Validation
+29h, 3.5, 3.6); the cautions below 40 studies, the power note (2.5) and the
+weak-fit caution on the importance displays (2.1); drop-one bars hidden on
+dashboard card 1 when the lead gate fails (2.1). Validations 29b–29h are
+described in 4.1.
 
 ---
 
