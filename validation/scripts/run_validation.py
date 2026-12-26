@@ -1,4 +1,4 @@
-"""Run CoMeta's long validations (29, 29c, 29d, 29e, 29f, 29g) and the unit
+"""Run CoMeta's long validations (29, 29c-29h) and the unit
 tests (Validation 11) headless.
 
 The notebook is the source of truth: this script runs its setup cells, the
@@ -8,7 +8,7 @@ the cell's own functions. See README.md in this folder.
     python run_validation.py v29  [--max-features 0.5]
     python run_validation.py v29e worker I K   [--out DIR] [--max-features sqrt]
     python run_validation.py v29e pool         [--out DIR]
-    python run_validation.py v29e smoke                      (29e, 29f, 29g)
+    python run_validation.py v29e smoke                      (29e-29h)
     python run_validation.py unit                            (Validation 11, every test)
 """
 import argparse, glob, json, os, sys, time
@@ -24,11 +24,13 @@ TITLES = {                         # each cell is found by the start of its titl
     'step16': '#@title 🌳 16. Exploratory Meta-Forest',
     'step16b': '#@title 🏁 16b. Predictive Benchmark',
     'v29': '#@title 🧪 Validation 29:',
+    'v29b': '#@title 🧪 Validation 29b',
     'v29c': '#@title 🧪 Validation 29c',
     'v29d': '#@title 🧪 Validation 29d',
     'v29e': '#@title 🧪 Validation 29e',
     'v29f': '#@title 🧪 Validation 29f',
     'v29g': '#@title 🧪 Validation 29g',
+    'v29h': '#@title 🧪 Validation 29h',
     'step8': '#@title ⚙️ 8. Subgroup Analysis: Configuration',
     'step9': '#@title 🔬 9. Subgroup Analysis: Execution',
     'step12': '#@title 📈 12. Meta-Regression',
@@ -39,12 +41,13 @@ TITLES = {                         # each cell is found by the start of its titl
 }
 # cells whose code the unit tests check (the test cell skips, with a reason, the tests of a step not run)
 UNIT_CELLS = ['step8', 'step9', 'step12', 'step14', 'step16', 'step16b', 'step19']
-RUN_FLAG = {'v29c': 'if V29C_RUN:', 'v29d': 'if V29D_RUN:', 'v29e': 'if V29E_RUN:',
-            'v29f': 'if V29F_RUN:', 'v29g': 'if V29G_RUN:'}
+RUN_FLAG = {'v29b': 'if V29B_RUN:', 'v29c': 'if V29C_RUN:', 'v29d': 'if V29D_RUN:', 'v29e': 'if V29E_RUN:',
+            'v29f': 'if V29F_RUN:', 'v29g': 'if V29G_RUN:', 'v29h': 'if V29H_RUN:'}
 NEEDS = {'v29c': ['step16', 'step16b', 'v29'], 'v29d': ['step16', 'v29'], 'v29e': ['step16'],
-         'v29f': ['step16', 'v29'], 'v29g': ['step16', 'v29']}
+         'v29f': ['step16', 'v29'], 'v29g': ['step16', 'v29'],
+         'v29h': ['step16', 'step16b', 'v29', 'v29b', 'v29c']}   # 29h reuses the data and measures of 29b and 29c
 OUT_FILES = {'v29c': 'v29c_w{i}.jsonl', 'v29d': 'v29d_w{i}.jsonl', 'v29e': 'v29e_w{i}.jsonl',
-             'v29f': 'v29f_w{i}.jsonl', 'v29g': 'v29g_w{i}.jsonl'}
+             'v29f': 'v29f_w{i}.jsonl', 'v29g': 'v29g_w{i}.jsonl', 'v29h': 'v29h_w{i}.jsonl'}
 
 sh = InteractiveShell.instance()
 nb = json.load(open(os.environ.get('COMETA_NB', os.path.join(REPO, 'CoMeta.ipynb')), encoding='utf-8'))
@@ -73,6 +76,8 @@ def setup(name, max_features=None):
         src = cell(dep)
         if dep == 'v29':                       # definitions only: stop before the run
             src = src[:src.index('v29_results = _v29_main()')]
+        elif dep in RUN_FLAG:                  # a long validation used for its definitions: stop before its switch
+            src = src[:src.index(RUN_FLAG[dep])]
         run(src, dep)
     if max_features is not None:               # e.g. 'sqrt' to repeat a run made before 0.5 was the default
         mf = max_features if max_features == 'sqrt' else float(max_features)
@@ -90,7 +95,7 @@ def progress(j, n, el, t):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('validation', choices=['v29', 'v29c', 'v29d', 'v29e', 'v29f', 'v29g', 'unit'])
+    ap.add_argument('validation', choices=['v29', 'v29c', 'v29d', 'v29e', 'v29f', 'v29g', 'v29h', 'unit'])
     ap.add_argument('action', nargs='?', default='run', choices=['run', 'worker', 'pool', 'smoke'])
     ap.add_argument('i', nargs='?', type=int, help='worker index, 0 to K-1')
     ap.add_argument('k', nargs='?', type=int, help='number of workers')
@@ -157,7 +162,7 @@ def main():
             kinds.setdefault(t[0], t)
         for t in kinds.values():
             t0 = time.time()
-            rec = f('task')(*t, base={'v29e': 600_000, 'v29f': 700_000, 'v29g': 1_200_000}[name])
+            rec = f('task')(*t, base={'v29e': 600_000, 'v29f': 700_000, 'v29g': 1_200_000, 'v29h': 900}[name])
             print('SMOKE', t, round(time.time() - t0, 1), 's', json.dumps(rec, default=str)[:300], flush=True)
     else:
         sys.exit(f"{name} needs an action: worker, pool or smoke")

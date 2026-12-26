@@ -62,7 +62,7 @@ When all workers are done, pool the records and print the report:
 python run_validation.py v29e pool --out runs/
 ```
 
-This writes `runs/v29e_pooled.json`. `smoke` (29e, 29f, 29g) runs one dataset
+This writes `runs/v29e_pooled.json`. `smoke` (29e–29h) runs one dataset
 of each kind on seeds that no reported result uses.
 
 Set `OMP_NUM_THREADS=1` so that the processes do not compete for cores.
@@ -82,6 +82,10 @@ its two arms.
 | 29e | the calibrated gate's robustness | 3,600 | 400000–462199; missing pattern + 100000; gate's null datasets + 5000 + b | `d25c1ab` | 33.9 |
 | 29f | `max_features` 0.5 against √p | 1,000 pairs | 470000–491099; gate's null datasets + 5000 + b | `1a8888a` | 20.9 |
 | 29g | drop-one against permutation importance | 800 | 1100000–1111199; dose2's noise + 50000 | `149d0ab` | 6.7 |
+| 29h | the What-if interval and the benchmark verdict with the release forest (0.5), paired with 29b and 29c | 4,800 | the data seeds of 29b (296000–296699) and 29c; 40 studies, verdict only: 330000–331199 | (this commit's cell) | about 29 (estimate) |
+
+29h needs the Step 16b, 29b and 29c cells as well; the runner loads them
+(29b and 29c only for their definitions).
 
 Wall time is about CPU-hours ÷ processes. A dataset takes 5–20 s without a
 moderator effect and 80–110 s when the lead gate has to simulate.
