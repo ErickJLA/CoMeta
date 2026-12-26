@@ -714,17 +714,18 @@ moderators, and the meta-regression fold log.
 200 datasets per cell, every moderator observed unless stated; exact 95%
 intervals in 4.1). The calibrated gate is the release rule; the simple
 gate's column is kept because the cautions for results saved without
-`lead_gate` quote it. Validations 29b–29e ran with √p columns per split,
-29f with the release forest's 0.5.
+`lead_gate` quote it. Validations 29b–29e ran with √p columns per split;
+29f, and 29h for the verdict and the forest's CI, with the release forest's
+0.5 (29h used the datasets of 29b and 29c, so the two are paired).
 
-| Studies | Step 16: false-lead rate, calibrated gate (29d; 29f with 0.5) | Superseded simple gate, R² > 0 (29b, 29c) | Verdict "trees" with no effect | Verdict "trees" on a threshold | Forest CI coverage (nominal 95%) |
+| Studies | Step 16: false-lead rate, calibrated gate (29d; 29f with 0.5) | Superseded simple gate, R² > 0 (29b, 29c) | Verdict "trees" with no effect (29h; √p in 29c) | Verdict "trees" on a threshold (29h; √p in 29c) | Forest CI coverage, nominal 95% (29h, identical to 29b, 29c) |
 |---|---|---|---|---|---|
-| 15 | 0.050 | 0.185 | 0.165 | 0.880 | 0.755–0.890 |
-| 20 | 0.040; 0.055 | 0.140 | 0.075 | 0.900 | 0.800–0.935 |
-| 30 | 0.065 | 0.120 | 0.090 | 0.950 | 0.835–0.935 |
-| 40 | 0.055; 0.025 | 0.075 | not measured | not measured | 0.875–0.925 |
-| 20, missing values | 0.045 (29e) | 0.180 | 0.210 | 0.785 | 0.730–0.905 |
-| 40, missing values | 0.030 (29e) | 0.090 | 0.095 | 0.880 | 0.850–0.920 |
+| 15 | 0.050 | 0.185 | 0.130 (0.165) | 0.915 (0.880) | 0.755–0.890 |
+| 20 | 0.040; 0.055 | 0.140 | 0.065 (0.075) | 0.945 (0.900) | 0.800–0.935 |
+| 30 | 0.065 | 0.120 | 0.075 (0.090) | 0.970 (0.950) | 0.835–0.935 |
+| 40 | 0.055; 0.025 | 0.075 | 0.065 (not measured) | 0.980 (not measured) | 0.875–0.925 |
+| 20, missing values | 0.045 (29e) | 0.180 | 0.180 (0.210) | 0.880 (0.785) | 0.730–0.905 |
+| 40, missing values | 0.030 (29e) | 0.090 | 0.085 (0.095) | 0.940 (0.880) | 0.850–0.920 |
 
 What this means for the guardrails:
 - With the calibrated gate the false-lead rate stays near the 5% the gate
@@ -735,10 +736,15 @@ What this means for the guardrails:
   number of studies is power: a 0.2 step was a lead in 0.62 of datasets at
   20 studies and 0.905 at 40 (29e). Hence the power note below 40 studies
   (2.5). Leads remain exploratory at any number of studies.
-- The verdict "the primary tree model predicts better" was false in 7.5–9.5%
-  of null datasets at 20–40 studies, and in 16.5% at 15 studies and 21% at
-  20 studies with missing values (where the benchmark keeps only the
-  complete rows: on average 12.5 of 20 studies).
+- With the release forest, the verdict "the primary tree model predicts
+  better" was false in 6.5–8.5% of null datasets at 20–40 studies, and in
+  13% at 15 studies and 18% at 20 studies with missing values (where the
+  benchmark keeps only the complete rows: on average 12.5 of 20 studies;
+  Validation 29h). With √p, on the same datasets, it was 7.5–9.5%, 16.5%
+  and 21% (29c). Paired over the five conditions, 24 null datasets were
+  "trees" only with √p and 4 only with 0.5; on the threshold truth 51 were
+  "trees" only with 0.5 and none only with √p (0.88–0.98 against
+  0.785–0.95).
 - Missing moderator values cost Step 16b most: with 20% of studies missing
   ph, 20% missing site and 10% of rows missing dose, the benchmark lost on
   average 43% of the rows (7.5 of 20 studies; 14.8 of 40).
@@ -774,9 +780,12 @@ tables above, not recomputed.
   than 40 complete studies): "With fewer than 40 studies this verdict is
   less reliable. In simulations with k studies and no moderator effect at
   all, the benchmark said that the primary tree model predicts better in r
-  of datasets", with r = 16.5%, 7.5%, 9% at k = 15, 20, 30, and 9.5% at
-  k = 40, which was measured only with missing moderator values (the text
-  says so). It appears on the Step 16b dashboard, in its Detailed
+  of datasets (Validation 29h)", with r = 13%, 6.5%, 7.5% at k = 15, 20,
+  30, and 8.5% at k = 40, which is the rate with missing moderator values
+  (the text says so; 6.5% with every value observed, measured later on
+  fresh seeds and not quoted). Until Validation 29h, which measured the
+  release forest on the same datasets, the text quoted the √p rates of
+  29c: 16.5%, 7.5%, 9% and 9.5%. It appears on the Step 16b dashboard, in its Detailed
   Statistics and in its Results text.
 
 ### 3.6 What-if predictions
@@ -817,8 +826,9 @@ mean R².)
   it need not cover the true mean effect at the scenario at the nominal rate.
 
 **Measured coverage of the confidence interval** (Validation 29b, run with
-√p columns per split, the setting of that time; not rerun with 0.5, see
-6.5, item 24; opt-in
+√p columns per split, the setting of that time; Validation 29h repeated the
+forest's intervals with the release forest's 0.5 on the same datasets and
+every interval was identical, see below; opt-in
 long cell; rule written before the run: INFO with Monte Carlo SE, a model
 "under-covers" if its coverage is below 0.90 at any scenario). Design of
 Validation 29 part C (40 studies, τ = 0.1), 200 datasets per truth on fresh
@@ -896,6 +906,15 @@ values the intervals use only the complete rows (on average 15.7 of 20
 studies and 31.4 of 40), and coverage is close to that of complete data with
 the same number of studies. No interval method was changed after this
 result.
+
+**With the release forest** (Validation 29h, 4.1). The forest rows of both
+tables were measured with √p columns per split. 29h repeated them with 0.5
+on the same 2,400 datasets (every condition above, both truths): all 2,400
+forest intervals were identical, to the last digit, so the coverage values
+and the table in the app are unchanged. This was expected: the What-if
+forest uses only dose and site, 2 to 4 coded columns, and for 2, 3 and 4
+columns ⌊√p⌋ and ⌊p/2⌋ are equal (1, 1, 2). The intervals of `mv` and `xgb`
+do not depend on the setting and were not rerun.
 
 **What the user sees** (added after Validation 29b; text only, the interval
 is unchanged):
@@ -1469,6 +1488,80 @@ one measure succeeded and the other did not):
   conditions is not measured. Rule 3 held because neither measure
   substituted, not because drop-one beat permutation on it.
 
+**Validation 29h (long, opt-in; the cell after Validation 29g).** Off by
+default and not part of the validation summary. Validations 29b and 29c
+measured the What-if confidence interval and the benchmark verdict with √p
+columns per split, before the release forest (0.5) was adopted; the app
+quoted those values. 29h measures the same two things with the release
+forest. Its design, reporting rule and seeds were committed (commit
+`7e57b5b`) before the first run.
+- *Paired with the √p runs:* the data seeds are those of 29b (the 40-study
+  intervals) and 29c (every other condition), so each 0.5 result sits on the
+  same dataset as a √p result. Only the forest changes; `mv` and `xgb` were
+  not rerun.
+- *Measures (200 datasets each):* (1) the forest's What-if 95% interval at
+  the five scenarios of part C, on the linear and threshold truths, with 15,
+  20, 30 and 40 studies and with 20 and 40 studies with missing values
+  (B = 200, forests of 100 trees); (2) the benchmark verdict (5 repeats,
+  primary model `forest`) on the null and threshold datasets, same
+  conditions. The verdict with 40 complete studies was never measured with
+  √p, so it uses fresh seeds and is reported only.
+- *Reporting rule:* all INFO, with exact or Monte Carlo intervals, next to
+  the √p values. The forest entries of `ML_WHATIF_CI_COVERAGE` and
+  `ML_SMALL_STUDY_RATES['verdict_trees_null']` are replaced by the 0.5
+  values, whichever way they move (the 40-study rate stays the one with
+  missing values, as before). No method, threshold or default changes.
+- *Seeds:* CI at 40 studies: 296000 + replicate (+500 threshold), as 29b;
+  other conditions: the CI and verdict seeds of 29c (4.1, 29c); verdict at
+  40 complete studies: 330000–330199 (null) and 331000–331199 (threshold),
+  not used before. Smoke test: base 900, not part of the results.
+- *Run time:* 26.9 CPU-hours for 4,800 datasets (about 7 h on 4 processes;
+  estimate before the run 29 h). The run was interrupted once by a restart
+  of the machine; the workers resumed from the saved records and no dataset
+  was analysed twice.
+- *Scripts:* `validation/scripts/run_validation.py v29h` (worker, pool), with
+  the notebook at commit `7e57b5b`.
+
+Results. **What-if interval:** all 2,400 forest intervals were identical to
+those of 29b and 29c, so every coverage value is unchanged (table in 3.6;
+lowest to highest over the scenarios, linear / threshold: 15 studies
+0.805–0.890 / 0.755–0.890; 20: 0.805–0.935 / 0.800–0.900; 30: 0.890–0.935 /
+0.835–0.915; 40: 0.900–0.920 / 0.875–0.925; 20 with missing values:
+0.815–0.905 / 0.730–0.885; 40 with missing values: 0.855–0.920 /
+0.850–0.905; Monte Carlo SE 0.017–0.031). At 40 studies the forest still
+under-covers by the rule of 29b (0.885 and 0.875 on the threshold truth).
+The reason the intervals did not move is in 3.6.
+
+**Benchmark verdict** (share "trees", exact 95% interval; √p from 29c on the
+same datasets; "only" counts paired datasets that were "trees" with one
+setting only):
+
+| Condition | No effect, 0.5 | √p | only 0.5 / only √p | Threshold, 0.5 | √p | only 0.5 / only √p |
+|---|---|---|---|---|---|---|
+| 15 | 0.130 (0.087–0.185) | 0.165 | 0 / 7 | 0.915 (0.867–0.950) | 0.880 | 7 / 0 |
+| 20 | 0.065 (0.035–0.109) | 0.075 | 1 / 3 | 0.945 (0.904–0.972) | 0.900 | 9 / 0 |
+| 30 | 0.075 (0.043–0.121) | 0.090 | 0 / 3 | 0.970 (0.936–0.989) | 0.950 | 4 / 0 |
+| 40 (fresh seeds) | 0.065 (0.035–0.109) | not measured | – | 0.980 (0.950–0.995) | not measured | – |
+| 20, missing values | 0.180 (0.129–0.240) | 0.210 | 1 / 7 | 0.880 (0.827–0.922) | 0.785 | 19 / 0 |
+| 40, missing values | 0.085 (0.050–0.133) | 0.095 | 2 / 4 | 0.940 (0.897–0.969) | 0.880 | 12 / 0 |
+
+- *Verdict distributions* (none / linear / trees / unclear), no effect:
+  15: 159/13/26/2; 20: 176/10/13/1; 30: 171/13/15/1; 40: 175/12/13/0; 20
+  missing: 153/8/36/3; 40 missing: 155/28/17/0. Threshold truth: 15:
+  0/16/183/1; 20: 0/8/189/3; 30: 0/5/194/1; 40: 0/4/196/0; 20 missing:
+  1/17/176/6; 40 missing: 0/10/188/2.
+- *Pairing:* the meta-regression's R² was identical on every paired dataset,
+  so every change of verdict comes from the forest. Exact McNemar tests on
+  the discordant pairs (not part of the rule; descriptive): no effect,
+  p = 0.016 at 15 studies and 0.07–0.69 elsewhere; threshold, p = 0.016 at
+  15, 0.004 at 20, 0.13 at 30, < 0.001 with missing values.
+- *Outcome under the rule:* `verdict_trees_null` is now 0.130, 0.065, 0.075
+  and 0.085 at 15, 20, 30 and 40 studies (was 0.165, 0.075, 0.090, 0.095),
+  and the verdict caution names Validation 29h; the forest entries of
+  `ML_WHATIF_CI_COVERAGE` keep their values. The verdict still says "trees"
+  on 6.5–18% of null datasets below 40 studies, so its caution and the
+  planned calibrated verdict (6.6, A1) stay.
+
 ### 4.2 Unit tests (Validation 11, pytest)
 
 The filter `-k "ml_ and not spline"` selects 36 tests, but 3 of them are
@@ -1568,7 +1661,8 @@ The machine-learning tests number **33**:
     simple gate (results saved without `lead_gate`) it quotes
     18.5%, 14%, 12% and 7.5% at 15, 22, 30 and 38 studies (naming the
     nearest simulated number, "likely higher still" below 15) and is empty
-    at 40 or more; the verdict caution quotes 16.5%, 7.5% and 9% and says
+    at 40 or more; the verdict caution quotes 13%, 6.5%, 7.5% and 8.5% at
+    15, 20, 27 and 37 studies and Validation 29h, and says
     "missing moderator values" for the 40-study rate, only for a `'trees'`
     verdict below 40; with Steps 16 and 16b run in the session, the Step 16
     dashboard and Detailed Statistics show the lead caution at 20 studies
@@ -1887,12 +1981,11 @@ tuning in a session where it is unavailable stops with a note.
     (29c); stricter gates (29d); heavy-tailed and skewed study effects,
     heteroscedastic noise, shared controls and missing values for the lead
     gate, and a weaker 0.2 step (29e); the columns per split (29f); a
-    correlated moderator for the importance measures (29g). Still untested:
+    correlated moderator for the importance measures (29g); the What-if CI
+    coverage and the benchmark verdict with the release forest (29h; the
+    rates quoted in the app now come from it). Still untested:
     - the release forest (0.5) below 20 studies, and with many coded columns
       (6.6, A4);
-    - the What-if CI coverage and the benchmark verdict with the release
-      forest: Validations 29b and 29c ran with √p, and the coverage and
-      verdict rates quoted in the app come from those runs;
     - non-normal effects, shared controls and weak effects for anything but
       the lead gate (item 22);
     - near-duplicate moderators and a weak effect for drop-one (6.6, A5), and
@@ -1907,7 +2000,8 @@ design, decision rule and seeds committed before the first run, as for
 Validations 29b–29g.
 1. **Calibrated benchmark verdict.** With no true moderator effect, Step
    16b's verdict says that the primary tree model predicts better in
-   7.5–21% of datasets below 40 studies (Validation 29c, 3.5). The idea of
+   6.5–18% of datasets below 40 studies (Validation 29h, 3.5; 7.5–21% with
+   √p in 29c). The idea of
    the calibrated lead gate (2.5) could apply: simulate null datasets from
    the intercept-only three-level model and compare the observed ΔR² (tree
    model minus meta-regression) with theirs. The cost is high: each null

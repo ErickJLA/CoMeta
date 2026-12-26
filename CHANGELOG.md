@@ -60,12 +60,13 @@ Highlights:
   interval covers less with fewer studies for every model (meta-forest
   75.5–89% at 15 studies); the verdict "the primary tree model predicts
   better" was wrong on 7.5–9.5% of null datasets at 20–40 studies and 16.5%
-  at 15. No method, threshold or default was changed.
+  at 15, with √p columns per split (with the release forest: Validation
+  29h). No method, threshold or default was changed.
 - Cautions below 40 studies: next to Step 16's leads (dashboard, Detailed
   Statistics, Results text and the post hoc note of Steps 9, 12 and 14) and
   next to the Step 16b verdict "the primary tree model predicts better"
   (dashboard, Detailed Statistics, Results text), each quoting the
-  false-positive rate measured in Validations 29b and 29c at the simulated
+  false-positive rate measured in Validations 29b–29d and 29h at the simulated
   number of studies nearest to the user's. Cell 1b: `ML_SMALL_STUDY_RATES`,
   `ml_lead_caution` and `ml_verdict_caution`.
 - **Validation 29d (long, opt-in)**: compares two stricter gates for the
@@ -124,7 +125,20 @@ Highlights:
   against 0.665 / 0.58 with permutation (20 / 40 studies); no substitution
   with either. All three rules hold, so drop-one is recommended as the
   primary display, and the maintainer agreed (below).
-- **Run scripts** for Validations 29c to 29g in `validation/scripts/`
+- **Validation 29h (long, opt-in)**: the What-if confidence interval and
+  the benchmark verdict again, with the release forest (0.5), on the data
+  seeds of Validations 29b and 29c, so each result is paired with a √p one
+  (4,800 datasets, 26.9 CPU-hours). Its reporting rule was fixed before the
+  run. Results (docs/ML_AUDIT.md 3.5, 3.6, 4.1): all 2,400 forest intervals
+  were identical to the √p ones (the What-if forest has 2–4 coded columns,
+  where √p and 0.5 try the same number), so `ML_WHATIF_CI_COVERAGE` is
+  unchanged; the verdict "the primary tree model predicts better" on null
+  data fell to 13% at 15 studies, 6.5% at 20, 7.5% at 30 and 8.5% at 40
+  with missing values (√p: 16.5%, 7.5%, 9%, 9.5%), and on a threshold rose
+  to 88–98% (√p: 78.5–95%). `ML_SMALL_STUDY_RATES['verdict_trees_null']`
+  and the verdict caution now quote 29h. No method, threshold or default
+  changed.
+- **Run scripts** for Validations 29c to 29h in `validation/scripts/`
   (`run_validation.py`: run, split across processes, pool), with the seeds,
   run times and the commit each result was made at.
 - **Validation 29f (long, opt-in)**: Step 16's forest with 3 of 6 coded

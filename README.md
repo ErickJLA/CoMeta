@@ -1258,7 +1258,7 @@ datasets each:
   before that (any positive mean importance) 90–95%. Fewer false leads, but
   not none: a lead is still only a lead. Below 40 studies a caution next to
   the leads says so, and a matching caution accompanies the Step 16b
-  verdict "the primary tree model predicts better" (wrong in 7.5–16.5% of
+  verdict "the primary tree model predicts better" (wrong in 6.5–13% of
   simulated datasets with no moderator effect, at 15–30 studies).
 - *Power*: the calibrated gate costs power on weak effects. A weak step
   (0.2) in dose was a lead in 62% of datasets with 20 studies and 90.5%
