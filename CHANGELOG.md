@@ -52,7 +52,8 @@ Highlights:
   default (about 37 CPU-hours). It repeats the key checks with 15, 20 and 30
   studies, and with missing moderator values (MCAR) at 20 and 40 studies;
   rules and seeds were fixed in the cell before the first run. Results
-  (docs/ML_AUDIT.md 2.5, 3.5, 3.6, 4.1): the lead rule gives more false
+  (docs/ML_AUDIT.md 3.5, 3.6, 4.1, Appendix A.2): the lead rule of that time
+  (the simple gate) gives more false
   leads with fewer studies (18.5% at 15, 14% at 20, 12% at 30; 9% at 40 with
   missing values), failing its 10% bar below 40 studies; the CV+ prediction
   interval keeps 97–99% coverage everywhere; the What-if confidence

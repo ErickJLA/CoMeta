@@ -221,8 +221,9 @@ the 5 repeats; the project file stores it as `cv_r2_gate`. On the example
 data set bundled with the notebook (Curtis & Wang 1998, elevated CO₂ effects
 on woody plants: 102 log response ratios from 29 studies; moderators
 `method`, `fungrp`, `time`, plus a `year` column that the test scripts fill
-with random values, so it has no effect) the single-split R² is −0.125 and
-the repeated-split R² −0.083.
+with random values, so it has no effect) the release forest gives a
+single-split R² of −0.162, a repeated-split R² of −0.103 (−0.153 to −0.039
+over the 5 repeats) and an out-of-bag R² of −0.139.
 The extra 25 fits of 200 trees add about the run time of two 500-tree
 importance passes.
 
@@ -434,11 +435,11 @@ Validation 29 measured how the rule behaves; see 4.1, part B.
 
 **Power.** The screen misses weak interactions often when there are few
 studies. With the weak interaction of Validation 29 (0.25), the pair was
-highlighted in 0.47 of datasets with 20 studies and 0.87 with 40 (with √p:
-0.27 and 0.69; Validation 29f, 100 datasets each). Below 40 studies the
-Detailed Statistics, the Results text and the SHAP dependence caption say
-that no highlighted interaction does not mean no interaction
-(`ml_power_note`).
+highlighted in 0.47 of datasets with 20 studies and 0.87 with 40
+(Validation 29f, 100 datasets each; the comparison with √p is in 4.1).
+Below 40 studies the Detailed Statistics, the Results text and the SHAP
+dependence caption say that no highlighted interaction does not mean no
+interaction (`ml_power_note`).
 
 ### 2.5 Post hoc flag (Steps 9, 12, 14)
 
@@ -457,21 +458,20 @@ leads are:
 - both members of any highlighted interaction.
 
 (Changed in 1.2.0. Before 1.2.0, any moderator with a positive *mean*
-importance was a lead, whatever the R². Earlier builds of 1.2.0 used R² > 0
-as the gate (the simple gate); the release uses the calibrated gate. Validation 29, part E, grades the
-rule on a truth with no moderator effect and reports the simple gate, the
-single-split gate and the earlier rule beside it; see 4.1. Results saved
-before the repeated-split R² existed fall back to the single-split R², then
-the OOB R²; results saved before the calibrated gate have no `lead_gate`
-and keep the simple gate.)
+importance was a lead, whatever the R². The gates tried in earlier builds
+of 1.2.0, and why the calibrated one was chosen, are in Appendix A.2.
+Validation 29, part E, grades the rule on a truth with no moderator effect
+(4.1). Results saved before the repeated-split R² existed fall back to the
+single-split R², then the OOB R²; results saved without `lead_gate` keep
+the simple gate, R² > 0.)
 
 **One gate decides both the leads and the cautions.** `ml_forest_gate_r2`
 (Cell 1b) returns the repeated-split cross-validated R² (`cv_r2_gate`); for
 results saved before it existed, the single-split cross-validated R²
 (`cv_r2`), else the out-of-bag R² (`oob_r2`). `ml_forest_r2_positive` is
 true when the lead gate passes: with the calibrated gate, the stored verdict
-`lead_gate['passed']`; for results saved before 1.2.0, that R² finite and
-> 0. `ml_forest_gate_reason` says why it failed (R² ≤ 0; R² > 0 but within
+`lead_gate['passed']`; for results saved without `lead_gate`, that R²
+finite and > 0. `ml_forest_gate_reason` says why it failed (R² ≤ 0; R² > 0 but within
 what null datasets give; the null model could not be fitted), and every
 "no lead" and "may describe noise" message quotes it. Every display uses
 these functions:
@@ -485,56 +485,24 @@ these functions:
 - the Results text.
 
 So a user never sees leads together with the caution, and the two cannot
-disagree because two different R² values or gates were read. (Fixed in 1.2.0 after
-review: the dashboard's summary sentence and R² card read the out-of-bag R²,
-so with an out-of-bag R² > 0 and a repeated-split R² ≤ 0 the dashboard
-reported a signal beside the caution. They now show the gate R², with the
-out-of-bag R² beside it. A unit test covers both directions: single-split
-R² > 0 with repeated-split R² ≤ 0, and the reverse.)
+disagree because two different R² values or gates were read. A unit test
+covers both directions: single-split R² > 0 with repeated-split R² ≤ 0,
+and the reverse.
 
 **What the rule protects against.** With no moderator effect, nearly all
-of the protection comes from the gate. Under the simple gate (R² > 0): In 200 fresh null datasets
-(Validation 29b, 4.1) the repeated-split R² was > 0 in 15, and every one of
-those 15 gave a lead; none of the other 185 could. So on pure noise the
-"positive in ≥ 4 of 5 folds" condition removed no false lead once the gate
-was passed. That condition matters when the forest does predict: it keeps
-out moderators that help only in some folds. The rule therefore says "the
-forest as a whole predicts held-out studies, and this moderator helps
-consistently"; it does not test any single moderator.
+of the protection comes from the gate: on pure noise, nearly every dataset
+that passed the gate gave a lead (Validation 29d: all passes but 2), so the
+"positive in ≥ 4 of 5 folds" condition removes almost no false lead once
+the gate is passed. That condition matters when the forest does predict:
+it keeps out moderators that help only in some folds. The rule therefore
+says "the forest as a whole predicts held-out studies better than it does
+on data with no moderator effect, and this moderator helps consistently";
+it does not test any single moderator. The calibrated gate was chosen in
+Validation 29d under a decision rule written before the run (4.1). The
+simple gate it replaced (R² > 0) let through 12–19% false leads below 40
+studies (Appendix A.2).
 
-**With fewer studies the simple gate let through more false leads** (Validation
-29c, 4.1; the decision rule, written before the run, is the one of
-Validation 29b: it holds if the share of null datasets with any lead is
-≤ 0.10 and the upper end of its exact 95% interval ≤ 0.15). It holds only at
-40 studies:
-
-| Studies | Null datasets with a lead | Exact 95% interval | Gate R² > 0 | Rule |
-|---|---|---|---|---|
-| 15 | 37 of 200 = 0.185 | 0.134–0.246 | 43 | does not hold |
-| 20 | 28 of 200 = 0.140 | 0.095–0.196 | 28 | does not hold |
-| 30 | 24 of 200 = 0.120 | 0.078–0.173 | 24 | does not hold |
-| 20, missing values | 36 of 200 = 0.180 | 0.129–0.240 | 38 | does not hold |
-| 40, missing values | 18 of 200 = 0.090 | 0.054–0.139 | 18 | holds |
-| 40 (Validation 29b) | 15 of 200 = 0.075 | 0.043–0.121 | 15 | holds |
-
-Again every false lead came from a dataset whose gate R² was > 0, and the
-fold condition removed false leads only at 15 studies (6 of the 43). With
-fewer studies the cross-validated R² is noisier, so on pure noise it lands
-above 0 more often. The rule was not changed after this result; cautions
-were added (3.5), and the fixes in 6.6 (item 1) were compared in Validation
-29d, which chose the calibrated gate.
-
-**Two stricter gates compared** (Validation 29d, 4.1). (b) the R² is > 0
-in at least 4 of the 5 repeats, instead of a mean > 0; (e) a calibrated
-gate. Decision rule, written before the run (commit `819df63`): a gate is
-eligible if its null rate is ≤ 0.10 with an exact upper bound ≤ 0.15 at
-every m ∈ {15, 20, 30, 40}; among eligible gates the one with the highest
-power for dose as a lead at m = 20 is proposed (ties: (b), the cheaper
-one). Result: (b) is not eligible (false-lead rate 0.145 at 15 studies,
-upper bound 0.202); (e) is eligible at every m (0.040–0.065) with power
-0.995 at 20 studies. The maintainer adopted (e) for 1.2.0.
-
-**The calibrated gate (1.2.0)**, `ml_forest_lead_gate` (Cell 1b; switch
+**The calibrated gate**, `ml_forest_lead_gate` (Cell 1b; switch
 `ML_LEAD_GATE = 'calibrated'`, with `'simple'` kept for comparison and for
 the validation cells; the interface uses only `'calibrated'`):
 - *Null model.* Inside Step 16, on the rows the forest analyses, the
@@ -582,28 +550,19 @@ the validation cells; the interface uses only `'calibrated'`):
   dependence between studies) were not.
 - *Power.* The calibration costs power on weak effects. A 0.2 step in dose
   was a lead in 0.620 (exact 95% interval 0.549–0.688) of datasets with 20
-  studies and 0.905 with 40; the simple gate, on the same data, gave 0.895
-  and 0.980 (Validation 29e, with √p). A 0.4 step was a lead in every
+  studies and 0.905 with 40 (Validation 29e, run with √p columns per split;
+  4.1 says why it was not rerun). The simple gate of earlier builds found
+  it more often, at the price of more false leads (Appendix A.2). A 0.4 step was a lead in every
   dataset (Validations 29e and 29f). Below 40 studies, the dashboard's "What
   to do next" card, the Detailed Statistics and the Results text add: "No
   lead does not mean no effect: with about 20 studies, weak moderator
   effects and interactions are often missed." (`ml_power_note`, shown with
   or without leads).
-- *Difference from Validation 29d.* Validation 29d fitted the null model
-  with the sampling variances only (its data had no covariances) and
-  recomputed the weights on each null dataset; Step 16 keeps the observed
-  weights, as the null datasets are meant to differ from the data only in
-  the effect sizes. Validation 29 (part E) runs Step 16's version.
 - *Reporting.* The Detailed Statistics show the verdict, the null datasets
   beaten ("k of 19", or how many were run before stopping), the largest
   null R², the seeds and the null model (model, μ̂, τ², σ², the source of
   the sampling errors). They are stored in the results (`lead_gate`) and in
   the project file's key results (format 2).
-- *Change from the simple gate.* Leads now need the forest to beat data
-  simulated with no moderator effect, not only the mean. The example data
-  sets (Curtis et al., Konstantopoulos) give R² ≤ 0 and no leads under
-  either gate, so their results did not change.
-
 If a tested moderator is a lead, a warning box says the test is post hoc and
 its p-values optimistic. It also names the interaction when both of its
 members are being tested. The flag is a display only:
@@ -751,26 +710,31 @@ made. The repeat counts are not a significance test (see 6.3). (Changed in
 Other warnings: moderators constant within studies, rows dropped for missing
 moderators, and the meta-regression fold log.
 
-**Measured behaviour by number of studies** (Validations 29b and 29c, 4.1;
+**Measured behaviour by number of studies** (Validations 29b–29f, 4.1;
 200 datasets per cell, every moderator observed unless stated; exact 95%
-intervals in 4.1):
+intervals in 4.1). The calibrated gate is the release rule; the simple
+gate's column is kept because the cautions for results saved without
+`lead_gate` quote it. Validations 29b–29e ran with √p columns per split,
+29f with the release forest's 0.5.
 
-| Studies | Step 16: false-lead rate (no effect) | Verdict "trees" with no effect | Verdict "trees" on a threshold | Forest CI coverage (nominal 95%) |
-|---|---|---|---|---|
-| 15 | 0.185 | 0.165 | 0.880 | 0.755–0.890 |
-| 20 | 0.140 | 0.075 | 0.900 | 0.800–0.935 |
-| 30 | 0.120 | 0.090 | 0.950 | 0.835–0.935 |
-| 40 | 0.075 | not measured | not measured | 0.875–0.925 |
-| 20, missing values | 0.180 | 0.210 | 0.785 | 0.730–0.905 |
-| 40, missing values | 0.090 | 0.095 | 0.880 | 0.850–0.920 |
+| Studies | Step 16: false-lead rate, calibrated gate (29d; 29f with 0.5) | Superseded simple gate, R² > 0 (29b, 29c) | Verdict "trees" with no effect | Verdict "trees" on a threshold | Forest CI coverage (nominal 95%) |
+|---|---|---|---|---|---|
+| 15 | 0.050 | 0.185 | 0.165 | 0.880 | 0.755–0.890 |
+| 20 | 0.040; 0.055 | 0.140 | 0.075 | 0.900 | 0.800–0.935 |
+| 30 | 0.065 | 0.120 | 0.090 | 0.950 | 0.835–0.935 |
+| 40 | 0.055; 0.025 | 0.075 | not measured | not measured | 0.875–0.925 |
+| 20, missing values | 0.045 (29e) | 0.180 | 0.210 | 0.785 | 0.730–0.905 |
+| 40, missing values | 0.030 (29e) | 0.090 | 0.095 | 0.880 | 0.850–0.920 |
 
-What this means for the guardrails (the app's messages were not changed
-after this result alone; the maintainer then asked for the two cautions
-below, and for a comparison of stricter gates, 2.5):
-- The table above them stops warning at 30 studies, but at 30 studies the
-  lead rule still gives a false lead in 12% of null datasets (above its 10%
-  bar), and at 15–20 studies in 14–19%. Leads from fewer than 40 studies
-  should be read as weaker than the 7.5% figure quoted for 40 studies.
+What this means for the guardrails:
+- With the calibrated gate the false-lead rate stays near the 5% the gate
+  is built for at every simulated number of studies: 0.040–0.065 at 15–40
+  studies (29d), 0.055 and 0.025 at 20 and 40 studies with the release
+  forest (29f), 0.030–0.045 with missing moderator values (29e). A lead
+  from few studies is therefore not more often false; what falls with the
+  number of studies is power: a 0.2 step was a lead in 0.62 of datasets at
+  20 studies and 0.905 at 40 (29e). Hence the power note below 40 studies
+  (2.5). Leads remain exploratory at any number of studies.
 - The verdict "the primary tree model predicts better" was false in 7.5–9.5%
   of null datasets at 20–40 studies, and in 16.5% at 15 studies and 21% at
   20 studies with missing values (where the benchmark keeps only the
@@ -790,15 +754,15 @@ and quote a fixed table (`ML_SMALL_STUDY_RATES`, Cell 1b) copied from the
 tables above, not recomputed.
 - *Leads* (`ml_lead_caution`; shown when there is at least one lead and
   fewer than 40 studies, counted as Step 16's studies, or effect sizes
-  without a study column). Replaced in 1.2.0 with the calibrated gate: "With
+  without a study column). With the calibrated gate: "With
   fewer than 40 studies the forest has little to learn from. The lead gate
   is calibrated to give a false lead about 1 time in 20 on data with no
   moderator effect: in simulations with 15 to 40 studies it did so in
   4%–6.5% of datasets (Validation 29d). The calibration assumes that the
   model with no moderator effect fits the data (normal study effects)."
   Below 15 studies it adds that fewer were not simulated. The "k of 19"
-  detail is in the Detailed Statistics (above). Results saved before 1.2.0
-  (simple gate, no `lead_gate`) keep the earlier text: "With fewer than 40
+  detail is in the Detailed Statistics (above). Results saved without
+  `lead_gate` (simple gate) keep the earlier text: "With fewer than 40
   studies the leads are weaker. In simulations with k studies and no
   moderator effect at all, the rule flagged a false lead in r of datasets,
   above the 10% it was designed for (7.5% with 40 studies)", with r = 18.5%,
@@ -852,7 +816,9 @@ mean R².)
   which pull predictions at extreme moderator values toward the middle, so
   it need not cover the true mean effect at the scenario at the nominal rate.
 
-**Measured coverage of the confidence interval** (Validation 29b, opt-in
+**Measured coverage of the confidence interval** (Validation 29b, run with
+√p columns per split, the setting of that time; not rerun with 0.5, see
+6.5, item 24; opt-in
 long cell; rule written before the run: INFO with Monte Carlo SE, a model
 "under-covers" if its coverage is below 0.90 at any scenario). Design of
 Validation 29 part C (40 studies, τ = 0.1), 200 datasets per truth on fresh
@@ -948,9 +914,7 @@ is unchanged):
   linear form was right and as little as 3% next to a step. For the tuned
   boosted trees it says that coverage was not measured; for a level other
   than 95%, that it was measured only for 95%
-  (`ml_whatif_ci_coverage_text`). (After Validation 29b the text said that
-  coverage with fewer studies was not yet known; Validation 29c replaced
-  that sentence.)
+  (`ml_whatif_ci_coverage_text`).
 - *Meta-regression against the verdict.* When a scenario uses `mv` and the
   benchmark verdict is that the primary tree model predicts better
   (`bench_verdict` tone `'trees'`), the card shows a caution ("Linear form in
@@ -1055,23 +1019,16 @@ applied.
   - `noise` ~ N(0, 1), row-level;
   - `site_code` ~ U(0, 1), study-level, used only in D.
 - 20 replicates per scenario (`V29_N_REP`), seeded by scenario and replicate.
-- Run time about 10 min: 9.5 and 11.7 min in two runs in the test
-  container (5.9 min before part E's repeated-split gate, which adds 25
-  fits of 200 trees per replicate; part E now takes more than half the
-  time). With the calibrated gate (1.2.0): 10.4 min, part E 5.9 min (5.4
-  before); the gate simulates only when the gate R² is > 0 (3 null datasets
-  in the run), so it adds little on data with no moderator effect. With
-  `max_features = 0.5` (1.2.0): 9.6 and 11.0 min (A 0.6, B 1.9, C 1.0,
-  D 0.5, E 6.9 in the second run, with other processes on the machine).
-  The release code (drop-one primary, commit `e8e4056`), on another, quiet
-  machine: 12.6 min (A 0.8, B 2.3, C 1.2, D 0.6, E 7.8), with every result
-  unchanged. Each part is about 20% slower, so the machine, not the code,
-  accounts for it: part E (`_v29_leads`) does not run drop-one importance.
-  Time budget 15 min (`V29_MAX_MINUTES`). The replicates of all
-  checks run in turn, so on a machine about 1.5× slower the budget would
-  stop the cell with every check at about 19 of 20 replicates, still graded;
-  a check falls below 5 replicates, and shows as INCOMPLETE, only on a
-  machine about 4× slower.
+- Run time 12.6 min with the release code in the test container (A 0.8,
+  B 2.3, C 1.2, D 0.6, E 7.8); earlier builds in Appendix A.4. Part E
+  (`_v29_leads`) does not run drop-one importance. Time budget 15 min
+  (`V29_MAX_MINUTES`). The replicates of all checks run in turn, and a new
+  one starts only while the elapsed time is within the budget, so on a
+  machine s times slower each check completes about 20 × 15 / (12.6 × s)
+  replicates: all 20 up to about 1.2× slower (the last one may run past the
+  budget), about 16 at 1.5× and 10 at 2.4×, still graded. A check falls
+  below 5 replicates, and shows as INCOMPLETE, only on a machine about
+  4.8× slower. The release checklist asks for the time in Colab.
 - A graded check with fewer than 5 completed replicates (`V29_MIN_REP`;
   only possible when the time budget stops the cell) is **INCOMPLETE**: it is
   not graded and never counts as a pass. The validation registry counts it
@@ -1087,10 +1044,9 @@ applied.
   20/20 (0.8), B 20/20 (2.3), C 20/20 (1.2), D 20/20 (0.6), E 20/20 (7.8)".
 - Any engine error is a FAIL.
 
-Results below are from the run with the 1.2.0 forest (one-hot coding, half
-of the coded columns per split) and the calibrated lead gate. The values
-with √p (the earlier runs of this cell) are given where they differ; every
-check passed with both.
+Results below are from the run with the release code (one-hot coding, half
+of the coded columns per split, the calibrated lead gate). The values of
+earlier builds are in Appendix A.1.
 
 **The 17 graded checks** (rates over 20 replicates):
 
@@ -1101,90 +1057,64 @@ check passed with both.
 | 3 | A | same | same | ALE: middle of the interval with the largest increase within 5 ± 1 | rate ≥ 0.8 | 1.00 (5.02) |
 | 4 | A | same | same | PDP: same rule on the PDP grid | rate ≥ 0.8 | 1.00 (5.00) |
 | 5 | B | 0.05·dose + 0.3·1[ph > 6.5] + 0.4·1[dose > 5]·1[ph > 6.5] | same | dose × ph highlighted | rate ≥ 0.7 | 1.00 |
-| 6 | B | 0.05·dose + 0.3·1[ph > 6.5] (additive) | same | Highlighted pairs / all 6 possible pairs, pooled | ≤ 0.05 | 0.025 (3 of 120; √p 0.017) |
+| 6 | B | 0.05·dose + 0.3·1[ph > 6.5] (additive) | same | Highlighted pairs / all 6 possible pairs, pooled | ≤ 0.05 | 0.025 (3 of 120) |
 | 7–9 | C | 0.04·dose + 0.15·1[site = sand] | `mv`, `forest` (200 trees), `xgb`; moderators dose, site | Mean coverage of the 95% grouped CV+ PI over 400 new studies per replicate (one effect size each, with their own u, e and ε) | ≥ 0.92 | 0.965, 0.973, 0.977 |
 | 10–12 | C | 0.35·1[dose > 5] + 0.15·1[site = sand] | same | same | ≥ 0.92 | 0.973, 0.977, 0.978 |
 | 13 | D | none (μ = 0), τ = 0.3 | — | `ml_study_folds` (5 folds × 3 repeats): no study on both sides, and each row held out once per repeat | rate = 1 | 1.00 |
 | 14 | D | same | — | Row-wise folds split at least one study | rate = 1 | 1.00 |
 | 15 | D | same | Forest (200 trees) on site_code, noise | Mean study-grouped CV R² | ≤ 0.05 | −0.129 |
 | 16 | D | same | same | Mean (row-wise R² − grouped R²) | ≥ 0.10 | +0.368 (row-wise 0.238) |
-| 17 | E | none (μ = 0), τ = 0.1 | Step 16 forest and lead rule with the calibrated gate (2.5) on dose, noise, ph, site | Datasets with any lead | ≤ 0.10 | 0.05 (1 of 20; √p 0.00) |
+| 17 | E | none (μ = 0), τ = 0.1 | Step 16 forest and lead rule with the calibrated gate (2.5) on dose, noise, ph, site | Datasets with any lead | ≤ 0.10 | 0.05 (1 of 20) |
 
 Part C uses τ²_tot = 0.0125 (= 0.1² + 0.05²) for the weights.
 
 **The 7 INFO rows** (with part E's notes):
 - ALE and PDP step size: max − min of the curve, 0.442 and 0.437, against a
-  true 0.4 (√p: 0.387 and 0.388; all columns, before 1.2.0: 0.51 and 0.50).
+  true 0.4.
   Noise wiggles add to the range and the smoothing of the step by averaged
   trees takes from it.
-- Power for a weaker interaction (0.25 instead of 0.4): 0.85 (√p 0.45; all
-  columns 0.90). The 4 moderators give 6 coded columns; 0.5 tries 3 per
-  split and √p 2, so with √p the trees find the weaker modulation less
-  often. On 100 datasets per number of studies (Validation 29f) the rates
+- Power for a weaker interaction (0.25 instead of 0.4): 0.85. On 100 datasets per number of studies (Validation 29f) the rates
   are lower: 0.47 with 20 studies, 0.87 with 40. The strong interaction is
   found 20 of 20 times.
-- Share of additive datasets with any highlighted pair: 0.15 (3 of 20; √p
-  0.10; before 1.2.0 0.20).
+- Share of additive datasets with any highlighted pair: 0.15 (3 of 20).
 - **Part E, lead rule on a truth with no moderator effect** (check 17;
   μ = 0, τ = 0.1; dose, noise, ph, site; Step 16's own grouped permutation
-  importance, 500 trees, 5 folds, 10 permutations; the gate is
-  `ml_forest_cv_r2`, 5 × 5 folds with 200 trees; the interaction screen is
-  run when either R² below is > 0). Since 1.2.0 the graded row runs the
-  calibrated gate (`ml_forest_lead_gate`, method `'calibrated'`, with the
-  weights and folds of Step 16; measure and bar unchanged). Graded, with
-  0.5: **0.05** (1 of 20): the gate R² was > 0 in 2 of 20 datasets (mean
-  R² −0.120), the gate passed in 1 (22 null datasets simulated in all) and
-  gave the leads dose and noise. With √p: **0.00** (0 of 20; the gate R²
-  was > 0 in 1 dataset, where the gate stopped at the 3rd null dataset).
-  Validation 29f measured the rate with 0.5 on 200 datasets: 0.055 with 20
-  studies, 0.025 with 40. INFO rows (with 0.5; √p in brackets):
-  - the same rule with the simple gate (R² > 0, the gate of earlier 1.2.0
-    builds):
-    **0.10** (2 of 20) [0.05];
-  - the same rule with the R² of a single 5-fold split as the gate (the
-    first version of the 1.2.0 rule): **0.15** (3 of 20) [0.15];
-  - the earlier rule (any positive mean importance): **0.85** [0.95];
-    positive in ≥ 4 of 5 folds alone 0.70.
-
-  In a separate run of 60 further replicates (seeds 20–79), not part of the
-  cell: **0.10** (6 of 60) with the repeated-split gate, 0.15 (9 of 60)
-  with the single-split gate, 0.90 with the earlier rule. Over all 80
-  replicates the graded rule flagged 7 (8.8%). The repeated-split R² was
-  > 0 in 6 of 60 null datasets (single split: 9 of 60), and each of these 6
-  gave a lead; 5 of the 6 had R² below 0.04. One dataset gained a lead
-  under the new gate (R² 0.002 repeated, −0.044 single).
+  importance, 500 trees, 5 folds, 10 permutations; the calibrated gate,
+  `ml_forest_lead_gate`, on the gate R² of `ml_forest_cv_r2`, 5 × 5 folds
+  with 200 trees, with the weights and folds of Step 16; the interaction
+  screen is run when either R² below is > 0). Graded: **0.05** (1 of 20):
+  the gate R² was > 0 in 2 of 20 datasets (mean R² −0.120), the gate passed
+  in 1 (22 null datasets simulated in all) and gave the leads dose and
+  noise. Three INFO rows keep superseded rules for comparison (their
+  history is in Appendix A.2):
+  - the simple gate of earlier 1.2.0 builds (repeated-split R² > 0): 0.10
+    (2 of 20);
+  - the single-split gate, the first version of the 1.2.0 rule (R² of one
+    5-fold split > 0): 0.15 (3 of 20);
+  - the rule before 1.2.0 (any positive mean importance): 0.85; positive in
+    ≥ 4 of 5 folds alone: 0.70.
 
 **Criteria to note.**
-- Part E was planned as a graded check at ≤ 0.10. With the single-split
-  gate the first run gave 0.15 (9 of 60 in a longer run), and the row was
-  made INFO rather than moving the bar. The gate was then changed on a
-  principle fixed before re-running (average the R² over 5 repeated 5-fold
-  splits, the noise of a single split being the problem), and the check was
-  graded again at the original ≤ 0.10, with no other change. It passes at
-  0.05, but the 60-replicate run sat at the bar (0.10), so the margin is
-  small: the rule cuts false leads on pure noise from about 90–95% to about
-  5–10%; it does not make them impossible. A threshold above 0 on the R²
-  (for example 0.05) would cut most of the rest; it was not adopted,
-  because it would be tuned on this cell.
-- Because the gate was revised after a first failure, and because 20
-  replicates can barely separate a good rule from a poor one (with a bar of
-  ≤ 2 of 20, a rule with a true rate of 10% passes 68% of the time, one with
-  15% passes 41% and one with 20% passes 21%), the in-cell 1 of 20 is not
-  the confirmation. The confirmation is the run on 200 fresh seeds in
-  Validation 29b (below), with its rule written before it was run: 15 of
-  200 (0.075; exact 95% interval 0.043–0.121), confirmed.
-- Check 6 (per pair, graded) and the per-dataset INFO row of part B were
-  defined *after* a pilot showed that the per-dataset false-lead rate is not
-  near zero. The interaction screen's 5% size cutoff was not changed, because raising
-  it costs a lot of power. The per-dataset rate depends on the design and
-  the seed: 3 to 20 in 100 over the pilots (30 to 40 datasets each) and the
-  runs of this cell (0.20 before 1.2.0, 0.10 after). In 30-replicate pilots
-  (before 1.2.0, all columns tried per split):
-
-| Cutoff | Additive datasets with a false lead | Weak interaction (0.25) found |
-|---|---|---|
-| 0.05 | 3–17% | 83–97% |
-| 0.09 | 0–3% | 37–40% |
+- *Part E (check 17)* is graded at ≤ 0.10, the bar planned before the first
+  run. Twenty replicates can barely separate a good rule from a poor one
+  (with a bar of ≤ 2 of 20, a rule with a true rate of 10% passes 68% of
+  the time, one with 15% passes 41% and one with 20% passes 21%), so the
+  in-cell rate is a regression check, not the evidence. The evidence for
+  the calibrated gate is the pre-registered long runs: Validation 29d
+  (false-lead rate 0.040–0.065 at 15–40 studies), 29e (0.025–0.070 in 14
+  settings that break its assumptions: heavy-tailed and skewed study
+  effects, heteroscedastic noise, shared controls, missing moderators) and
+  29f (0.055 and 0.025 at 20 and 40 studies with the release forest). The
+  gate was revised during the build after this check first failed; that
+  history, and Validation 29b's confirmation of the simple gate, is in
+  Appendix A.2.
+- *Part B (check 6 and its per-dataset INFO row)* were defined after a
+  pilot showed that the per-dataset rate of false pairs is not near zero
+  (Appendix A.3). The screen's 5% size cutoff was not changed, because
+  raising it costs a lot of power. With the release forest: 3 false pairs
+  of 120 (0.025 per pair; bar 0.05), in 3 of 20 additive datasets (0.15).
+  Over the pilots and runs the per-dataset rate has ranged from 3 to 20 in
+  100, depending on design and seed.
 
 The coverage criterion (≥ 0.92) is one-sided. Over-coverage (about 0.97) is
 reported but not graded.
@@ -1193,14 +1123,17 @@ reported but not graded.
 default and not part of the validation summary: the full run took 5.1
 CPU-hours (1 h 45 min on 3 processes; its replicates depend only on their
 own seeds, so they can be split and pooled). Its reporting and decision
-rules are written in the cell and were committed before the first run.
+rules are written in the cell and were committed before the first run. It
+ran with √p columns per split and, for the lead rule, the simple gate, both
+the settings of that time.
 1. *Coverage of the What-if confidence interval* of μ(x): results and
    reading in 3.6. All three models under-cover by the rule (coverage below
    0.90 at one or more scenarios); for the tree models, coverage was
    0.875–0.95.
-2. *Lead rule on 200 fresh null datasets* (replicates 1000–1199, data seeds
-   295000–295199, which no other run used; the lead rule of that time, with the repeated-split
-   gate R² > 0, unchanged).
+2. *Lead rule on 200 fresh null datasets, superseded simple gate*
+   (replicates 1000–1199, data seeds 295000–295199, which no other run
+   used; the lead rule of that time, with the repeated-split gate R² > 0,
+   unchanged).
    Decision rule: confirmed if the rate is ≤ 0.10 and the upper end of its
    exact 95% interval ≤ 0.15. (With 200 datasets this needs at most 19
    leads: 20 of 200 gives an upper end of 0.1502.) Result: **15 of 200 =
@@ -1252,7 +1185,7 @@ Results (exact 95% intervals in brackets):
 
 | Measure | 15 | 20 | 30 | 20, missing | 40, missing |
 |---|---|---|---|---|---|
-| False leads, no effect (rule ≤ 0.10, upper ≤ 0.15) | 0.185 (0.134–0.246) **fails** | 0.140 (0.095–0.196) **fails** | 0.120 (0.078–0.173) **fails** | 0.180 (0.129–0.240) **fails** | 0.090 (0.054–0.139) holds |
+| False leads, no effect, superseded simple gate (rule ≤ 0.10, upper ≤ 0.15) | 0.185 (0.134–0.246) **fails** | 0.140 (0.095–0.196) **fails** | 0.120 (0.078–0.173) **fails** | 0.180 (0.129–0.240) **fails** | 0.090 (0.054–0.139) holds |
 | Threshold: dose a lead and top mean \|SHAP\| | 1.00 (0.982–1) | 1.00 | 1.00 | 1.00 | 1.00 |
 | Interaction 0.4: dose × ph highlighted (100) | 0.47 (0.37–0.57) | 0.63 (0.53–0.72) | 0.88 (0.80–0.94) | 0.16 (0.09–0.25) | 0.52 (0.42–0.62) |
 | Prediction interval: lowest mean coverage (rule ≥ 0.92) | 0.980 holds (capped) | 0.985 holds | 0.975 holds | 0.980 holds (capped) | 0.974 holds |
@@ -1289,7 +1222,8 @@ default and not part of the validation summary. It compares two stricter
 lead gates with the current one; the app is unchanged. The design, the
 decision rule and the seeds are written in the cell and were committed
 (commit `819df63`) before the first run.
-- *Gates:* current, the mean of the 5 × 5 repeated-split R² > 0; (b) R² > 0
+- *Gates:* simple (the gate of that time), the mean of the 5 × 5
+  repeated-split R² > 0; (b) R² > 0
   in at least 4 of the 5 repeats; (e) a calibrated gate: the intercept-only
   three-level model is fitted by REML, null datasets y* = μ̂ + u + e + N(0, v)
   are simulated with the observed moderators, study structure and v, the
@@ -1320,7 +1254,7 @@ decision rule and the seeds are written in the cell and were committed
 Results (false-lead rate with no moderator effect, x/200 and exact 95%
 interval; power = dose a lead on the threshold truth):
 
-| m | current | (b) 4 of 5 | (e) calibrated | power (e) |
+| m | simple | (b) 4 of 5 | (e) calibrated | power (e) |
 |---|---|---|---|---|
 | 15 | 0.225 (0.169–0.289) | 0.145 (0.099–0.202) **fails** | 0.050 (0.024–0.090) holds | 0.985 (0.957–0.997) |
 | 20 | 0.155 (0.108–0.213) | 0.100 (0.062–0.150) **fails** | 0.040 (0.017–0.077) holds | 0.995 (0.972–1) |
@@ -1329,19 +1263,25 @@ interval; power = dose a lead on the threshold truth):
 
 - *Outcome under the rule:* (b) is not eligible (it fails at 15 studies,
   and at 20 by a hair: 20/200 gives an exact upper bound of 0.1502); (e)
-  is eligible at every m, so the rule proposes (e). The power of the
-  current gate and of (b) was 1.00 in every cell; (e) missed dose in 3 of
+  is eligible at every m, so the rule proposes (e); the maintainer adopted
+  it, and it is the release gate (2.5). The power of the simple gate and
+  of (b) was 1.00 in every cell; (e) missed dose in 3 of
   200 threshold datasets at 15 studies and 1 of 200 at 20.
 - *Gate (e) on null data* passed in 4.0–6.5% of datasets, as expected for a
   Monte Carlo test at 1/20 = 5%; nearly every pass produced a lead (one
   pass at 15 and one at 40 studies did not).
-- *Current gate:* on these fresh datasets its false-lead rates (0.225,
+- *Simple gate:* on these fresh datasets its false-lead rates (0.225,
   0.155, 0.135, 0.080) are a little above those of Validations 29c and 29b
   (0.185, 0.140, 0.120, 0.075), within sampling error. The cautions still
   quote 29c and 29b, as committed.
 - *Cost of (e) in the app:* up to 19 extra 5 × 5 gate runs, about 19 times
-  the cost of the current gate when the observed R² passes (about 1.5–2
+  the cost of the simple gate when the observed R² passes (about 1.5–2
   minutes on one core with 40 studies here).
+- *Difference from Step 16.* Validation 29d fitted the null model
+  with the sampling variances only (its data had no covariances) and
+  recomputed the weights on each null dataset; Step 16 keeps the observed
+  weights, as the null datasets are meant to differ from the data only in
+  the effect sizes. Validation 29 (part E) runs Step 16's version.
 
 **Validation 29e (long, opt-in; the cell after Validation 29d).** Off by
 default and not part of the validation summary. It tests Step 16's
@@ -1463,7 +1403,7 @@ one setting succeeded and the other did not):
 - *Gate pass rate on null data:* 0.040 / 0.035 (√p) and 0.055 / 0.025
   (0.5); mean gate R² on threshold data 0.457 / 0.495 (√p) and 0.485 /
   0.506 (0.5).
-- *Weak-interaction power* is lower here than in the pilot (√p 0.27 against
+- *Weak-interaction power* is lower here than in the pilot (Appendix A.1; √p 0.27 against
   0.45, 0.5 0.47 against 0.85, at 20 studies); the pilot had 20 replicates.
 
 **Validation 29g (long, opt-in; the cell after Validation 29f).** Off by
@@ -1531,11 +1471,11 @@ one measure succeeded and the other did not):
 
 ### 4.2 Unit tests (Validation 11, pytest)
 
-The filter `-k "ml_ and not spline"` selects 35 tests, but 3 of them are
+The filter `-k "ml_ and not spline"` selects 36 tests, but 3 of them are
 REML/ML *estimator* tests whose names contain "ml_"
 (`test_reml_estimator_zero_heterogeneity`,
 `test_reml_estimator_positive_heterogeneity`, `test_ml_underestimates_reml`).
-The machine-learning tests number **32**:
+The machine-learning tests number **33**:
 
 1. `round_sig_keeps_special_values`: 4-digit rounding is exact; 0 and NaN are
    kept; 1e-14 relative noise is removed.
@@ -1625,7 +1565,7 @@ The machine-learning tests number **32**:
     (the default) the lead caution says "1 time in 20", quotes 4%–6.5% and
     Validation 29d, names the normal-effects assumption, says that fewer
     than 15 studies were not simulated, and is empty at 40 or more; with the
-    simple gate (results saved before 1.2.0) it quotes
+    simple gate (results saved without `lead_gate`) it quotes
     18.5%, 14%, 12% and 7.5% at 15, 22, 30 and 38 studies (naming the
     nearest simulated number, "likely higher still" below 15) and is empty
     at 40 or more; the verdict caution quotes 16.5%, 7.5% and 9% and says
@@ -1657,7 +1597,8 @@ The machine-learning tests number **32**:
     could not be fitted.
 28. `lead_gate_decides_leads_and_cautions_together`: in seven cases (gate
     passed; R² > 0 but stopped at a null dataset; R² ≤ 0; null model
-    failed; simple gate; results saved before 1.2.0 with R² > 0 and ≤ 0)
+    failed; simple gate; results saved without `lead_gate`, with R² > 0
+    and ≤ 0)
     the leads are non-empty exactly when `ml_forest_r2_positive` is true and
     the reason is empty; with Step 16 run in the session, the dashboard
     shows "No lead:" and "may describe noise" accordingly and the Detailed
@@ -1688,14 +1629,26 @@ The machine-learning tests number **32**:
     gives the note and 0.69 does not; with Step 16 run, the note is in the
     importance figure's caption (drop-one panel first), on the dashboard
     and in the Detailed Statistics, and absent below 0.7.
+33. `drop_one_displays_carry_the_weak_fit_caution`: three cases (gate R²
+    −0.10; R² 0.05 with the gate not passed; gate passed at 0.20). Card 1
+    shows the drop-one bars and their description only when the gate
+    passes. When it fails, card 1 shows instead "The forest does not
+    predict held-out studies better than their mean, so its importance
+    values aren't meaningful here; see the Explain tab for details." (gate
+    R² ≤ 0) or its null-dataset wording (R² > 0), and the permutation part
+    carries the "may describe noise" caution. The dashboard summary names
+    the moderator with the largest drop only when the gate passes. The
+    Detailed Statistics drop-one section has a "Caution: weak fit" row, and
+    the importance figure's caption the caution, exactly when the gate
+    fails.
 
-**The whole suite** (142 tests): in Colab, Validation 11 runs the tests of
+**The whole suite** (143 tests): in Colab, Validation 11 runs the tests of
 the code in memory, so the tests of code defined in Steps 9, 12, 14 and 19
 (18 tests) are skipped, each with the step to run as the reason, when that
 step has not been run in the session; the banner names the steps. Headless,
 `python validation/scripts/run_validation.py unit` loads those steps and
-Steps 16 and 16b on the Curtis example data first: all 142 tests pass
-(commit `6fc737e`).
+Steps 16 and 16b on the Curtis example data first: all 143 tests pass
+(commit `1ce79a1`; the runner was added in `6fc737e`).
 
 Steps 16 and 16b also have end-to-end checks (UI driver scripts) outside the
 notebook (among them: the What-if default is the primary model, and a
@@ -1721,14 +1674,15 @@ project stores the options needed to re-run, and restoring re-runs the step:
 
 | Step | Options stored | Key results stored (for checking after re-run) |
 |---|---|---|
-| 16 | moderators, `n_estimators`, `random_state` | OOB R², CV R², repeated-split CV R² of the lead gate (`cv_r2_gate`), top 5 importances, top 5 mean \|SHAP\|, highlighted pairs, leads, largest study weight share |
+| 16 | moderators, `n_estimators`, `random_state` | OOB R², CV R², repeated-split CV R² of the lead gate (`cv_r2_gate`), the lead gate (`lead_gate`: method, verdict, observed R², null datasets run and beaten, largest null R², early stop, seed base; for the calibrated gate also the null model: model, μ̂, τ², σ², source of the sampling errors), top 5 permutation importances, top 5 mean \|SHAP\|, highlighted pairs, leads, largest study weight share |
 | 16b | moderators, `n_repeats`, `seed`, `tune`, `primary_tree` | mean R² and range per model, best, primary tree, verdict, largest study weight share, rows and studies, leakage R², all-rows XGB R², final tuned settings, tuned − fixed ΔR² |
 
 What-if scenarios are not stored. They appear in the Results text, the
-Detailed Statistics and the Excel report of that session. The saved `seed` is
-honoured: a restore puts it in the Seed field and the benchmark runs with it
-(in earlier builds of 1.2.0 it was recorded but the benchmark always ran
-with 42). A restore that asks for
+Detailed Statistics and the Excel report of that session. The project file
+format is 2. Drop-one importance (`drop_one_df`) and the moderator
+associations are not key results: a restore recomputes them when it re-runs
+Step 16. The saved `seed` is honoured: a restore puts it in the Seed field
+and the benchmark runs with it. A restore that asks for
 tuning in a session where it is unavailable stops with a note.
 
 **Optional packages:**
@@ -1773,18 +1727,16 @@ tuning in a session where it is unavailable stops with a note.
    information from the outcome, so it cannot leak across folds. "Order a
    priori" orders the levels by their mean outcome and would need to be
    refitted inside each fold. The comparison is an open question (6.6,
-   B2). Many-level
-   moderators add many columns, which raises √p and dilutes the chance that
-   a numeric moderator is tried at a split. Exact invariance to level names
-   needs distinct level counts (2.1).
+   B2). Many-level moderators add many coded columns; what that does with
+   half of the columns tried per split is item 6. Exact invariance to level
+   names needs distinct level counts (2.1).
 6. **Random-forest settings.** Half of the coded columns per split (since
    1.2.0; √p in earlier builds of 1.2.0; before 1.2.0, all, i.e. bagged
    trees). `min_samples_leaf = 3` counts rows, so a leaf can
    hold one study. MetaForest (Van Lissa 2020) uses R's p/3; with the 6
    coded columns of Validation 29, p/3 also tries 2 columns, like √p. The
-   number of columns per split has been studied in the pilot below, in
-   Validation 29 (which passes with √p and with 0.5) and in Validation 29f
-   (4.1); `min_samples_leaf` and the number of trees have not been varied.
+   number of columns per split has been studied in an offline pilot
+   (Appendix A.1), in Validation 29 and in Validation 29f (4.1); `min_samples_leaf` and the number of trees have not been varied.
    Validation 29f, with its decision rule written first, met all four rules
    for 0.5: null false-lead rate 0.055 and 0.025 at 20 and 40 studies, the
    threshold found in every dataset, weak-interaction power 0.47 and 0.87
@@ -1799,27 +1751,6 @@ tuning in a session where it is unavailable stops with a note.
    open question for many columns is power and importance ranking, not
    false leads. A check with about 8 moderators is planned for 1.3.0 (6.6, A4).
 
-   **Offline pilot of `max_features`** (not part of Validation 29; same data
-   and Step 16 forest as part B and part A of Validation 29, 20 replicates
-   each; 4 moderators, 6 coded columns, so √p tries 2 columns per split,
-   0.5 tries 3 and 0.7 tries 4):
-
-   | Measure | 'sqrt' (2 of 6) | 0.5 (3 of 6) | 0.7 (4 of 6) |
-   |---|---|---|---|
-   | Strong interaction (0.4) found | 1.00 | 1.00 | 0.95 |
-   | Weak interaction (0.25) found | 0.45 | 0.85 | 0.95 |
-   | Additive truth: false pairs / all pairs | 0.017 (2 of 120) | 0.025 (3 of 120) | 0.017 (2 of 120) |
-   | Additive truth: datasets with any false pair | 0.10 | 0.15 | 0.10 |
-   | Threshold: dose top by SHAP; ALE location within 5 ± 1 | 1.00; 1.00 | 1.00; 1.00 | 1.00; 1.00 |
-   | Threshold: ALE / PDP step size (truth 0.4) | 0.387 / 0.388 | 0.442 / 0.437 | 0.477 / 0.467 |
-   | Run time of the pilot | 2.9 min | 3.0 min | 3.1 min |
-
-   More columns per split buy power for weak interactions; the false-pair
-   counts are too small (2–3 of 120) to separate the settings. The step size
-   is a max − min range, so it grows with noise wiggles as well as with a
-   sharper step. The null lead rule (part E) was not piloted with 0.5 or 0.7.
-   'sqrt' was kept at that point. Validation 29f (4.1) replaced the pilot with a
-   pre-registered paired run.
 7. **Imputation.** Missing moderators are median- or 'Missing'-imputed
    inside the pipeline, with no missingness indicator for numeric moderators.
    SHAP then attributes the imputed value. Step 16 uses all rows; Step 16b
@@ -1848,10 +1779,10 @@ tuning in a session where it is unavailable stops with a note.
    - The size measure fits a *linear* modulation by numeric k within bins of
      j, so non-monotone modulation is under-measured.
    - Validation 29 shows a per-dataset false-lead rate of 3 to 20 in 100 on
-     additive truths with study-level moderators (0.10 in the current run;
-     1.7% per pair). Power for a weak interaction is low with few
-     studies: 0.47 at 20 studies and 0.87 at 40 with 0.5 (Validation 29f;
-     √p 0.27 and 0.69).
+     additive truths with study-level moderators over the pilots and runs;
+     with the release forest, 3 of 20 additive datasets (0.15) and 0.025
+     per pair (4.1). Power for a weak interaction is low with few studies:
+     0.47 at 20 studies and 0.87 at 40 (Validation 29f).
    - No multiplicity control is attempted; the screen is labelled a lead
      generator.
    - It needs at least 2 moderators and `shap`.
@@ -1935,7 +1866,11 @@ tuning in a session where it is unavailable stops with a note.
       correlated with *y*);
     - correlations (Fisher's z, where *v* depends only on n);
     - proportions near 0 or 1;
-    - heavy-tailed or skewed true effects.
+    - heavy-tailed or skewed true effects, except for the lead gate:
+      Validation 29e tested t (3 df) and log-normal study effects, with
+      false-lead rates of 0.025–0.070 (4.1). The importance measures, the
+      interaction screen, the benchmark and the What-if intervals were run
+      only with normal effects.
 23. **Data shapes:**
     - All-categorical moderators run, with PDP only and no ALE; the
       interaction size uses level means. This is covered by unit tests, not
@@ -1946,10 +1881,24 @@ tuning in a session where it is unavailable stops with a note.
       balance cannot help, and in-tree dominance (item 6) applies.
     - Tiny clusters: many single-row studies make τ² and σ² weakly
       separated in `mv`.
-24. **Validation 29 covers one design.** It uses 40 studies, a fairly strong
-    signal (0.4 against τ = 0.1), no missing values, no shared controls and
-    normal random effects. Settings with 15–20 studies, weak signals and
-    missing moderators would test the guardrails more directly.
+24. **What the simulations still do not cover.** Validation 29 uses one
+    design (40 studies, a 0.4 step against τ = 0.1, complete data, normal
+    effects). The long runs extend it: 15–30 studies and missing moderators
+    (29c); stricter gates (29d); heavy-tailed and skewed study effects,
+    heteroscedastic noise, shared controls and missing values for the lead
+    gate, and a weaker 0.2 step (29e); the columns per split (29f); a
+    correlated moderator for the importance measures (29g). Still untested:
+    - the release forest (0.5) below 20 studies, and with many coded columns
+      (6.6, A4);
+    - the What-if CI coverage and the benchmark verdict with the release
+      forest: Validations 29b and 29c ran with √p, and the coverage and
+      verdict rates quoted in the app come from those runs;
+    - non-normal effects, shared controls and weak effects for anything but
+      the lead gate (item 22);
+    - near-duplicate moderators and a weak effect for drop-one (6.6, A5), and
+      a noise reference for drop-one (6.6, A7);
+    - a strongly misspecified sampling variance, or dependence between
+      studies, for the lead gate (2.5).
 
 ### 6.6 Planned work and open questions
 
@@ -2037,6 +1986,180 @@ drop-one importance, the primary display after Validation 29g (2.1); half
 of the columns per split after Validation 29f (6.2, item 6); Validation 29b
 (What-if CI coverage, the lead rule on fresh seeds; 3.6, 4.1); fewer studies
 and missing moderators (Validation 29c, 4.1).
+
+---
+
+## Appendix A. Development history and superseded results
+
+Sections 1–6 describe the release. This appendix keeps what earlier builds
+of 1.2.0 did and the results that led to the release choices, so that the
+decisions can be checked.
+
+### A.1 Columns per split: all, then √p, then 0.5
+
+Before 1.2.0 the forest tried every coded column at each split (bagged
+trees). Early builds of 1.2.0 used ⌊√p⌋, as in Breiman's random forest; the
+release uses half of the columns (`ML_FOREST_MAX_FEATURES = 0.5`) after
+Validation 29f (4.1). Validations 29b–29e ran with √p.
+
+Values of Validation 29 with √p (the earlier runs of the cell) and with all
+columns, where they differ from the release run (4.1); every graded check
+passed with √p:
+
+| Row | Release (0.5) | √p | All columns (before 1.2.0) |
+|---|---|---|---|
+| Check 6: false pairs / all pairs | 0.025 (3 of 120) | 0.017 (2 of 120) | – |
+| Check 17: datasets with any lead (calibrated gate) | 0.05 (1 of 20) | 0.00 (0 of 20; the gate R² was > 0 in 1 dataset, where the gate stopped at the 3rd null dataset) | – |
+| ALE / PDP step size (truth 0.4) | 0.442 / 0.437 | 0.387 / 0.388 | 0.51 / 0.50 |
+| Weak interaction (0.25) found | 0.85 | 0.45 | 0.90 |
+| Additive datasets with any pair | 0.15 | 0.10 | 0.20 |
+| Part E, simple gate | 0.10 | 0.05 | – |
+| Part E, single-split gate | 0.15 | 0.15 | – |
+| Part E, rule before 1.2.0 | 0.85 | 0.95 | – |
+
+The 4 moderators give 6 coded columns; 0.5 tries 3 per split and √p 2, so
+with √p the trees find the weaker modulation less often. Validation 29f
+measured it on 100 datasets per number of studies: 0.27 and 0.69 with √p,
+0.47 and 0.87 with 0.5, at 20 and 40 studies.
+
+**Offline pilot of `max_features`** (not part of Validation 29; same data
+and Step 16 forest as part B and part A of Validation 29, 20 replicates
+each; 4 moderators, 6 coded columns, so √p tries 2 columns per split,
+0.5 tries 3 and 0.7 tries 4):
+
+| Measure | 'sqrt' (2 of 6) | 0.5 (3 of 6) | 0.7 (4 of 6) |
+|---|---|---|---|
+| Strong interaction (0.4) found | 1.00 | 1.00 | 0.95 |
+| Weak interaction (0.25) found | 0.45 | 0.85 | 0.95 |
+| Additive truth: false pairs / all pairs | 0.017 (2 of 120) | 0.025 (3 of 120) | 0.017 (2 of 120) |
+| Additive truth: datasets with any false pair | 0.10 | 0.15 | 0.10 |
+| Threshold: dose top by SHAP; ALE location within 5 ± 1 | 1.00; 1.00 | 1.00; 1.00 | 1.00; 1.00 |
+| Threshold: ALE / PDP step size (truth 0.4) | 0.387 / 0.388 | 0.442 / 0.437 | 0.477 / 0.467 |
+| Run time of the pilot | 2.9 min | 3.0 min | 3.1 min |
+
+More columns per split buy power for weak interactions; the false-pair
+counts are too small (2–3 of 120) to separate the settings. The step size
+is a max − min range, so it grows with noise wiggles as well as with a
+sharper step. The null lead rule (part E) was not piloted with 0.5 or 0.7.
+'sqrt' was kept at that point. Validation 29f (4.1) replaced the pilot with a
+pre-registered paired run.
+
+### A.2 The lead rule and its gates
+
+*Before 1.2.0* any moderator with a positive mean permutation importance was
+a lead, whatever the R². On data with no moderator effect that rule flagged
+a lead in 0.85–0.95 of datasets (Validation 29, part E).
+
+*Single-split gate (the first version of the 1.2.0 rule).* Leads needed the
+R² of one 5-fold study split > 0 and importance positive in ≥ 4 of 5 folds.
+Part E was planned as a graded check at ≤ 0.10. The first run gave 0.15 (9
+of 60 in a longer run), and the row was made INFO rather than moving the
+bar. The gate was then changed on a principle fixed before re-running:
+average the R² over 5 repeated 5-fold splits, since the noise of a single
+split was the problem. The check was graded again at the original ≤ 0.10,
+with no other change.
+
+*Simple gate (earlier builds of 1.2.0): the repeated-split R² > 0.* In the
+cell it passed at 0.05 (1 of 20). In a separate run of 60 further
+replicates (seeds 20–79), not part of the cell: 0.10 (6 of 60), at the bar;
+0.15 (9 of 60) with the single-split gate; 0.90 with the rule before 1.2.0.
+Over all 80 replicates it flagged 7 (8.8%). The repeated-split R² was > 0
+in 6 of the 60, each of these gave a lead, and 5 of the 6 had R² below
+0.04; one dataset gained a lead under the new gate (R² 0.002 repeated,
+−0.044 single). A threshold above 0 on the R² (for example 0.05) would have
+cut most of these; it was not adopted, because it would have been tuned on
+this cell.
+
+Because the gate had been revised after a first failure, and 20 replicates
+separate rules poorly (4.1, criteria), the confirmation was Validation
+29b's run on 200 fresh seeds, with its rule written before the run: 15 of
+200 (0.075; exact 95% interval 0.043–0.121), confirmed. In those datasets
+the repeated-split R² was > 0 in 15, every one of them gave a lead, and
+none of the other 185 could: on pure noise the fold condition removed no
+false lead once the gate was passed.
+
+With fewer studies the simple gate let through more false leads
+(Validation 29c, 4.1; the decision rule, written before the run, is that of
+Validation 29b: it holds if the share of null datasets with any lead is
+≤ 0.10 and the upper end of its exact 95% interval ≤ 0.15). It held only at
+40 studies:
+
+| Studies | Null datasets with a lead | Exact 95% interval | Gate R² > 0 | Rule |
+|---|---|---|---|---|
+| 15 | 37 of 200 = 0.185 | 0.134–0.246 | 43 | does not hold |
+| 20 | 28 of 200 = 0.140 | 0.095–0.196 | 28 | does not hold |
+| 30 | 24 of 200 = 0.120 | 0.078–0.173 | 24 | does not hold |
+| 20, missing values | 36 of 200 = 0.180 | 0.129–0.240 | 38 | does not hold |
+| 40, missing values | 18 of 200 = 0.090 | 0.054–0.139 | 18 | holds |
+| 40 (Validation 29b) | 15 of 200 = 0.075 | 0.043–0.121 | 15 | holds |
+
+Again every false lead came from a dataset whose gate R² was > 0, and the
+fold condition removed false leads only at 15 studies (6 of the 43). With
+fewer studies the cross-validated R² is noisier, so on pure noise it lands
+above 0 more often. The rule was not changed after this result alone; the
+cautions below 40 studies were added (3.5), and stricter gates were
+compared in Validation 29d.
+
+*A display fix in an earlier build.* The dashboard's summary sentence and
+R² card read the out-of-bag R², so with an out-of-bag R² > 0 and a
+repeated-split R² ≤ 0 the dashboard reported a signal beside the caution.
+They now show the gate R², with the out-of-bag R² beside it (2.5).
+
+*Choice of the calibrated gate* (Validation 29d, 4.1). Two stricter gates
+were compared with the simple gate: (b) the R² is > 0 in at least 4 of the
+5 repeats, instead of a mean > 0; (e) the calibrated gate. Decision rule,
+written before the run (commit `819df63`): a gate is eligible if its null
+rate is ≤ 0.10 with an exact upper bound ≤ 0.15 at every m ∈ {15, 20, 30,
+40}; among eligible gates the one with the highest power for dose as a
+lead at m = 20 is proposed (ties: (b), the cheaper one). Result: (b) is not
+eligible (false-lead rate 0.145 at 15 studies, upper bound 0.202); (e) is
+eligible at every m (0.040–0.065) with power 0.995 at 20 studies. The
+maintainer adopted (e).
+
+*Power given up.* On the 0.2-step datasets of Validation 29e (√p) the
+simple gate would have found dose in 0.895 and 0.980 of datasets at 20 and
+40 studies, against 0.620 and 0.905 with the calibrated gate.
+
+*Effect on the example data.* The example data sets (Curtis & Wang,
+Konstantopoulos) give R² ≤ 0 and no leads under either gate, so their
+results did not change.
+
+### A.3 Interaction screen: pilots of the size cutoff
+
+Check 6 (per pair, graded) and the per-dataset INFO row of part B were
+defined after a pilot showed that the per-dataset rate of false pairs is
+not near zero. The 5% size cutoff was not changed, because raising it costs
+a lot of power. The per-dataset rate depends on the design and the seed: 3
+to 20 in 100 over the pilots (30 to 40 datasets each) and the runs of the
+cell (0.20 with all columns, 0.10 with √p, 0.15 with 0.5). Pilots of 30
+replicates (before 1.2.0, all columns tried per split):
+
+| Cutoff | Additive datasets with a false lead | Weak interaction (0.25) found |
+|---|---|---|
+| 0.05 | 3–17% | 83–97% |
+| 0.09 | 0–3% | 37–40% |
+
+### A.4 Validation 29 run times of earlier builds
+
+- Before part E's repeated-split gate: 5.9 min.
+- With the repeated-split gate (25 fits of 200 trees per replicate): 9.5
+  and 11.7 min in two runs; part E then took more than half the time.
+- With the calibrated gate: 10.4 min, part E 5.9 min (5.4 before). The gate
+  simulates only when the gate R² is > 0 (3 null datasets in that run), so
+  it adds little on data with no moderator effect.
+- With `max_features = 0.5`: 9.6 and 11.0 min (A 0.6, B 1.9, C 1.0, D 0.5,
+  E 6.9 in the second run, with other processes on the machine).
+- The release code (drop-one primary, commit `e8e4056`), on another, quiet
+  machine: 12.6 min (A 0.8, B 2.3, C 1.2, D 0.6, E 7.8), with every result
+  unchanged. Each part was about 20% slower, so the machine, not the code,
+  accounts for the difference.
+
+### A.5 Other behaviour of earlier builds
+
+- What-if card: after Validation 29b the text said that coverage with fewer
+  studies was not yet known; Validation 29c replaced that sentence (3.6).
+- Project restore: the saved Step 16b seed was recorded but the benchmark
+  always ran with 42; it is now honoured (5).
 
 ---
 
